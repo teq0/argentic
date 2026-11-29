@@ -17,6 +17,11 @@ description = "Build a Universal macOS Release app (pass a version, e.g. -- 0.1.
 depends = ["generate"]
 run = "bash app/Tools/build_macos_release.sh"
 
+[tasks.build-ios-release]
+description = "Archive and export a signed iOS App Store build (pass a version, e.g. -- 0.1.0)"
+depends = ["generate"]
+run = "bash app/Tools/build_ios_release.sh"
+
 [tasks.tag-release]
 description = "Create and push an annotated release tag (e.g. -- v0.1.0)"
 run = "bash app/Tools/tag_release.sh"

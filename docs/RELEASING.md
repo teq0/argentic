@@ -1,9 +1,13 @@
-# Releasing Argentic for macOS
+# Releasing Argentic for macOS and iOS
 
 The [Release macOS workflow](../.github/workflows/release-macos.yml) builds a single
 **Universal app** containing native `arm64` (Apple Silicon) and `x86_64` (Intel)
-executables. Both require **macOS 14 Sonoma or later**. There is no iOS release in
-this workflow.
+executables. Both require **macOS 14 Sonoma or later**.
+
+The [Release iOS workflow](../.github/workflows/release-ios.yml) signs an App
+Store IPA requiring **iOS 17 or later**, retains it as a workflow artifact and
+uploads it to App Store Connect for TestFlight processing. Both workflows accept
+stable `vMAJOR.MINOR.PATCH` tags.
 
 Pushing a stable version tag such as **`v0.1.0`** runs tests, builds a Release app,
 signs it with Developer ID, submits it to Apple's notarization service, staples
@@ -40,6 +44,28 @@ The app's current sandbox/file-access entitlements do not need a Developer ID
 provisioning profile. Revisit signing if restricted Apple services or additional
 entitlements are added later.
 
+For iOS:
+
+1. Create the `com.teq0.argentic` app record in App Store Connect with the same
+   team. Complete enough metadata to allow a first build upload.
+2. In the Apple Developer Certificates, Identifiers & Profiles portal, create an
+   **Apple Distribution** certificate. Export its certificate and private key as
+   a password-protected `.p12`.
+3. Create an **App Store** provisioning profile for bundle identifier
+   `com.teq0.argentic`, using that Apple Distribution certificate, and download
+   the `.mobileprovision` file.
+4. In App Store Connect, create an API key with permission to upload builds, and
+   download its `.p8` key. Record its key ID and issuer ID. Apple only allows the
+   private key to be downloaded once.
+
+The iOS profile and distribution certificate are separate from the Developer ID
+certificate used for direct macOS distribution.
+
+Saving to Photos uses iOS's add-only Photos permission and does not require an
+Apple Developer capability, iCloud container, or profile capability. The
+generated Info.plist supplies the required `NSPhotoLibraryAddUsageDescription`;
+users are not asked for full read access to their existing Photos library.
+
 ## GitHub repository secrets
 
 In **teq0/argentic → Settings → Secrets and variables → Actions → Repository
@@ -52,6 +78,12 @@ secrets**, add:
 | `APPLE_TEAM_ID` | The team ID matching the Developer ID certificate. |
 | `APPLE_ID` | The Apple account email used for notarization. |
 | `APPLE_APP_SPECIFIC_PASSWORD` | The app-specific password created above. |
+| `IOS_CERTIFICATE_P12_BASE64` | Base64-encoded Apple Distribution `.p12`, including its private key. |
+| `IOS_CERTIFICATE_PASSWORD` | Password chosen when exporting the iOS distribution `.p12`. |
+| `IOS_PROVISIONING_PROFILE_BASE64` | Base64-encoded App Store `.mobileprovision` for `com.teq0.argentic`. |
+| `IOS_ASC_KEY_ID` | App Store Connect API key ID. |
+| `IOS_ASC_ISSUER_ID` | App Store Connect API issuer ID. |
+| `IOS_ASC_API_KEY_P8_BASE64` | Base64-encoded contents of the App Store Connect API `.p8` private key. |
 
 For example, copy the encoded certificate to the clipboard on your Mac:
 
@@ -66,11 +98,28 @@ base64 -i /path/to/DeveloperIDApplication.p12 |
   gh secret set MACOS_CERTIFICATE_P12_BASE64 --repo teq0/argentic
 ```
 
+Encode the iOS files the same way, replacing the secret and file names:
+
+```sh
+base64 -i /path/to/AppleDistribution.p12 |
+  gh secret set IOS_CERTIFICATE_P12_BASE64 --repo teq0/argentic
+base64 -i /path/to/Argentic-AppStore.mobileprovision |
+  gh secret set IOS_PROVISIONING_PROFILE_BASE64 --repo teq0/argentic
+base64 -i /path/to/AuthKey_KEYID.p8 |
+  gh secret set IOS_ASC_API_KEY_P8_BASE64 --repo teq0/argentic
+```
+
 The workflow generates a temporary keychain password itself, imports the signing
 identity and notarization credentials into that keychain, and deletes it even
 when a step fails. Signing secrets are not passed to the GitHub Release upload
 job. Only that final job gets a GitHub token with `contents: write` permission.
 Repository/organization policy must allow that workflow permission.
+
+The iOS workflow imports only an Apple Distribution certificate and verifies that
+the installed App Store profile belongs to `APPLE_TEAM_ID` and
+`com.teq0.argentic`. It never reads Apple account credentials for App Store
+Connect; uploads authenticate with the API key. The keychain, imported profile,
+certificate and API key are removed when the job finishes.
 
 Only trusted maintainers should be able to create release tags or edit the
 workflow and build scripts: tagged source runs with access to signing secrets.
@@ -80,8 +129,8 @@ appropriate. Do not run this workflow against unreviewed code.
 ## Create v0.1.0
 
 1. Commit and push the intended source, including the release workflow and build
-   helper, to GitHub. Make sure the Apple membership and all five secrets are
-   ready before tagging.
+   helper, to GitHub. Make sure the Apple membership and all secrets needed for
+   the workflows being released are ready before tagging.
 2. From that release commit, create and push the tag:
 
    ```sh
@@ -108,17 +157,23 @@ appropriate. Do not run this workflow against unreviewed code.
    is available. Run the full
    `mise run test` and `mise run test-app` suites on a physical Mac before release.
    The interactive native Spaces test remains opt-in and is not run on CI.
-4. Open **Releases**, edit the generated **draft**, and download/test the ZIP.
+4. Watch **Actions → Release iOS** as well. It runs the CI-safe core test subset,
+   archives and validates an IPA, uploads the IPA as an artifact, and sends it to
+   App Store Connect. Processing is asynchronous: after Apple accepts the upload,
+   the build appears under **TestFlight** when processing finishes.
+5. Open **Releases**, edit the generated **draft**, and download/test the ZIP.
    Check the notes, acknowledgements and licensing before public distribution.
    The ZIP contains `Argentic.app`; users unzip it and drag the app to
    **Applications**. Test on both an Apple Silicon Mac and an Intel Mac if
    possible: the workflow verifies both executable slices, but runs tests only
    on the runner's native architecture.
-5. Choose **Publish release** when satisfied.
+6. Choose **Publish release** when satisfied.
 
-The tag supplies the app's marketing version (`v0.1.0` becomes `0.1.0`), and the
-workflow run number supplies its build number. Future releases use a new stable
-`vMAJOR.MINOR.PATCH` tag; prerelease suffixes are not supported by this workflow.
+The tag supplies the app's marketing version (`v0.1.0` becomes `0.1.0`). The
+macOS build uses the workflow run number. The iOS build uses
+`run number × 100 + run attempt` so a rerun receives a new App Store Connect
+build number. Future releases use a new stable `vMAJOR.MINOR.PATCH` tag;
+prerelease suffixes are not supported by these workflows.
 
 To retry an existing tag, re-run its failed workflow, or choose **Run workflow**
 and enter the existing tag. Manual runs check out the tag, not the selected
@@ -145,13 +200,27 @@ accepts `MACOS_SIGNING_IDENTITY` (identity name or SHA-1), `APPLE_TEAM_ID`, and 
 optional positive `ARGENTIC_BUILD_NUMBER`. The GitHub workflow requires signing
 credentials and performs the subsequent notarization/packaging steps.
 
+To create the same signed iOS archive locally, install the Apple Distribution
+certificate and App Store provisioning profile, then set:
+
+```sh
+export APPLE_TEAM_ID=YOURTEAMID
+export IOS_SIGNING_IDENTITY='Apple Distribution'
+export IOS_PROVISIONING_PROFILE_SPECIFIER='Argentic App Store'
+export ARGENTIC_BUILD_NUMBER=1
+mise run build-ios-release -- 0.1.0
+```
+
+The archive and exported IPA are written beneath `app/.build/ios-release/`.
+
 ## Troubleshooting
 
 - **Missing secret:** configure every secret above; the workflow deliberately
   stops rather than uploading an unsigned app.
 - **No matching identity:** re-export the certificate **with its private key**,
-  check its expiry and Team ID, and ensure it is a **Developer ID Application**
-  certificate. Import only one matching signing identity in the `.p12`.
+  check its expiry and Team ID, and ensure it is the expected **Developer ID
+  Application** (macOS) or **Apple Distribution** (iOS) certificate. Import only
+  one matching signing identity in the `.p12`.
 - **Notarization rejected or timed out:** inspect the notarization step's JSON
   response and submission ID. When available, Apple's rejection log is printed
   there. The workflow waits up to 30 minutes for Apple; initial submissions may
@@ -159,6 +228,13 @@ credentials and performs the subsequent notarization/packaging steps.
 - **Cannot create the draft:** check GitHub Actions permissions and repository
   policy. A draft is created only after signing, notarization and Gatekeeper
   validation have succeeded.
+- **iOS profile or bundle mismatch:** recreate the App Store profile for
+  `com.teq0.argentic` with the Apple Distribution certificate and the same team.
+- **App Store Connect upload rejected:** confirm the API key has upload access,
+  that the App Record exists, and that the bundle ID and signing capabilities in
+  the profile match the generated archive. Check the `altool` upload output for
+  validation details.
 - **Xcode image changes:** CI selects Xcode 26.3 on `macos-15-intel`. Update
   `DEVELOPER_DIR` and the runner label together if GitHub removes that version.
-  The app's minimum macOS version remains 14.0 regardless of the build host.
+  The app's minimum macOS and iOS versions remain 14.0 and 17.0 respectively,
+  regardless of the build host.

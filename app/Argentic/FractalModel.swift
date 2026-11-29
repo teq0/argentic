@@ -125,6 +125,9 @@ final class FractalModel {
     var showingImageExporter = false
     var imageFormat: ImageFormat = .png { didSet { saveSettings() } }
     var imageExportData = Data()
+    #if os(iOS)
+    var isSavingToPhotos = false
+    #endif
     var showingParametersExporter = false
     var showingLooExporter = false
     var showingImporter = false
@@ -590,6 +593,28 @@ final class FractalModel {
         }
         showingImageExporter = true
     }
+
+    #if os(iOS)
+    func saveImageToPhotos() {
+        guard !isSavingToPhotos else { return }
+        guard let data = imageData(as: .png) else {
+            message = "Could not encode the image and its settings."
+            return
+        }
+
+        isSavingToPhotos = true
+        message = nil
+        Task {
+            do {
+                try await PhotosSaver.save(data, filename: "Argentic.png")
+                message = "Saved the image to Photos."
+            } catch {
+                message = "Could not save to Photos: \(error.localizedDescription)"
+            }
+            isSavingToPhotos = false
+        }
+    }
+    #endif
 
     func parametersData() -> Data {
         let encoder = JSONEncoder()

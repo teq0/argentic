@@ -18,6 +18,10 @@ PNG and JPEG exports embed Argentic's fractal settings in XMP metadata. Open the
 
 **Edit → Copy Image** (**⌘C**, or **Menu → Edit** on iOS) copies the full-resolution current picture, not a screenshot of the scaled or scrolled view. Copy Image is the only Edit-menu action; the unused standard text-editing entries are removed.
 
+On iOS, **Menu → File → Save to Photos** saves a lossless PNG directly to the
+Photos library after requesting add-only access. Argentic can add the new image
+but cannot read or modify existing Photos library items.
+
 BMP exports contain pixels only. For Sterling2 compatibility, use **Save Sterling Parameters (.loo)…** separately. Existing image/`.loo` pairs can be opened together; automatically finding a neighbouring `.loo` is best effort because of app sandbox permissions. An explicitly opened parameter file overrides embedded settings.
 
 ## Examples and first-run image
@@ -72,7 +76,7 @@ To remember full screen, enable **Full-Screen State** in **Dialogs → Saved Set
 
 ## Development
 
-### macOS GitHub Releases
+### GitHub releases and TestFlight
 
 The [Release macOS workflow](.github/workflows/release-macos.yml) builds a Universal
 app for Apple Silicon (ARM64) and Intel (x86_64), requiring macOS 14 Sonoma or
@@ -82,6 +86,12 @@ does not publish automatically. An Apple Developer Program membership and
 repository signing secrets are required. See [the release setup guide](docs/RELEASING.md).
 
 For an unsigned local Universal build, use `mise run build-release -- 0.1.0`.
+
+The [Release iOS workflow](.github/workflows/release-ios.yml) also runs for version
+tags. It archives and signs an App Store IPA for iOS 17 or later, retains the IPA
+as a workflow artifact, and uploads it to App Store Connect. See
+[the release setup guide](docs/RELEASING.md) for the Apple Distribution
+certificate, provisioning profile, and App Store Connect API-key secrets.
 
 ### Requirements
 
@@ -131,7 +141,5 @@ TEST_RUNNER_ARGENTIC_NATIVE_FULLSCREEN_TEST=1 mise run test-app -- \
 ```
 
 Leave the test windows open until the test completes. If macOS does not activate the test app automatically, bring its regression-test window to the foreground; the check requires access to an interactive desktop. It checks native entry, saved-state read-back, quit teardown, and restoration in a fresh window, without changing your saved app preferences.
-
-Since the original source wasn't available this was developed using [ghidra](https://github.com/nationalsecurityagency/ghidra) to firstly reverse engineer the original code.
 
 The C++ source for many of the algorithms is from [Tad Boniecki's website](https://soler7.com/Fractals/Sterling2Formulae.html). It's not clear on the website that this is licensed under GPLv3 however the [Wikipedia entry](https://en.wikipedia.org/wiki/Sterling_(program)) says that it is.

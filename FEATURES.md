@@ -245,6 +245,13 @@ Choose **File → Save Image As**:
 - **JPEG** also embeds settings but uses lossy image compression.
 - **BMP (Image Only)** saves pixels without embedded fractal settings.
 
+On iOS, **Menu → File → Save to Photos** saves a lossless PNG directly to the
+Photos library. The first save asks for add-only access to Photos; Argentic
+cannot read, browse or modify existing library items. The PNG retains Argentic's
+embedded settings where Photos preserves image metadata. Use **Save Image As**
+to keep an original file with a separate parameter backup when metadata
+preservation is essential.
+
 Embedded settings describe the displayed picture, rather than unapplied edits in the inspector. An imported plain picture with no known parameters is not given invented fractal settings when re-exported. Saving during an incomplete render can save the partial picture currently displayed; wait for completion for a finished image.
 
 Image editors, conversion tools and sharing services may strip metadata. Keep the original exported file, or save a separate parameter file as a backup. Embedded Argentic settings are not a Sterling2 parameter-file format.

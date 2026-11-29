@@ -35,6 +35,12 @@ struct FileMenuContent: View {
             }
         }
         .disabled(model.image == nil)
+        #if os(iOS)
+        Button(model.isSavingToPhotos ? "Saving to Photos…" : "Save to Photos") {
+            model.saveImageToPhotos()
+        }
+        .disabled(model.image == nil || model.isSavingToPhotos)
+        #endif
         Button("Save Sterling Parameters (.loo)…") { model.showingLooExporter = true }
         Button("Save Parameters As JSON…") { model.showingParametersExporter = true }
     }

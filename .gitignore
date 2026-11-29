@@ -27,6 +27,7 @@ xcuserdata/
 /dist/
 *.p12
 *.p8
+*.mobileprovision
 
 # Dependency manager build output
 Carthage/Build/
