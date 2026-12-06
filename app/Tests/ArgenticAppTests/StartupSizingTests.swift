@@ -44,6 +44,53 @@ final class StartupSizingTests: XCTestCase {
                        CGSize(width: 640, height: 480))
     }
 
+    func testDisplayAreaSizingUsesPhysicalPixelsAndPreservesAspect() {
+        XCTAssertEqual(
+            StartupSizing.fittingImageSize(
+                availableSize: CGSize(width: 800, height: 600),
+                displayScale: 2,
+                aspectRatio: 16 / 9
+            ),
+            CGSize(width: 1600, height: 900)
+        )
+        XCTAssertEqual(
+            StartupSizing.fittingImageSize(
+                availableSize: CGSize(width: 500, height: 900),
+                displayScale: 2,
+                aspectRatio: 0.5
+            ),
+            CGSize(width: 900, height: 1800)
+        )
+        XCTAssertNil(StartupSizing.fittingImageSize(
+            availableSize: .zero,
+            displayScale: 2,
+            aspectRatio: 1
+        ))
+    }
+
+    @MainActor
+    func testResizeImageToCanvasRendersAtTheLargestFittingPixelSize() async throws {
+        let model = FractalModel(defaults: nil)
+        model.renderingBackend = .cpu
+        model.parameters.width = 32
+        model.parameters.height = 24
+        model.parameters.maxIterations = 4
+        model.draw()
+        try await waitForRender(model)
+        model.updateCanvasMetrics(
+            availableSize: CGSize(width: 200, height: 150),
+            displayScale: 2
+        )
+
+        model.resizeImageToCanvas()
+        try await waitForRender(model)
+
+        XCTAssertEqual(model.parameters.width, 400)
+        XCTAssertEqual(model.parameters.height, 300)
+        XCTAssertEqual(model.customImageWidth, 400)
+        XCTAssertEqual(model.customImageHeight, 300)
+    }
+
     func testAutomaticSizingNeverUsesTinyNonZeroStartupProposal() {
         let size = StartupSizing.imageSize(availableSize: CGSize(width: 77, height: 58), displayScale: 2, aspectRatio: 4 / 3)
         XCTAssertGreaterThanOrEqual(max(size.width, size.height), StartupSizing.minimumLongEdge)

@@ -30,20 +30,27 @@ struct ContentView: View {
                 contentType: model.imageFormat.type,
                 defaultFilename: "fractal"
             ) { result in
-                if case .failure(let error) = result { model.message = "Could not save the image: \(error.localizedDescription)" }
+                switch result {
+                case .success(let url): model.savedFile(at: url)
+                case .failure(let error): model.message = "Could not save the image: \(error.localizedDescription)"
+                }
             }
             .fileExporter(
                 isPresented: $model.showingParametersExporter,
                 document: ParametersDocument(data: model.parametersData()),
                 contentType: .json,
                 defaultFilename: "fractal-parameters"
-            ) { _ in }
+            ) { result in
+                if case .success(let url) = result { model.savedFile(at: url) }
+            }
             .fileExporter(
                 isPresented: $model.showingLooExporter,
                 document: LooDocument(data: model.looData()),
                 contentType: .sterlingParameters,
                 defaultFilename: "fractal"
-            ) { _ in }
+            ) { result in
+                if case .success(let url) = result { model.savedFile(at: url) }
+            }
             // Any file is allowed: .loo is not a registered type, and the file is identified by its content.
             .fileImporter(isPresented: $model.showingImporter, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
                 guard case .success(let urls) = result else { return }
@@ -63,6 +70,20 @@ struct ContentView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
+        if model.showLoadedDocumentName, let name = model.loadedDocumentName {
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 0) {
+                    Text(name)
+                    if model.loadedDocumentIsModified {
+                        Text("*")
+                            .font(.caption)
+                            .baselineOffset(4)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .lineLimit(1)
+            }
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             Button { model.draw() } label: { Label("Draw", systemImage: "play.fill") }
                 .disabled(model.isRendering)
@@ -212,6 +233,12 @@ private struct FractalCanvas: View {
                 } else {
                     ProgressView().position(x: geo.size.width / 2, y: geo.size.height / 2)
                 }
+            }
+            .onAppear {
+                model.updateCanvasMetrics(availableSize: metrics.size, displayScale: metrics.displayScale)
+            }
+            .onChange(of: metrics) { _, newMetrics in
+                model.updateCanvasMetrics(availableSize: newMetrics.size, displayScale: newMetrics.displayScale)
             }
             // Non-zero layout proposals can still be temporary. Cancel the pending initial draw
             // on every size/scale change, then render once after layout has settled.

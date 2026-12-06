@@ -34,6 +34,12 @@ enum ClickZoomBehavior: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 }
 
+struct RecentFile: Identifiable, Codable, Equatable {
+    var id: String { name + "-" + bookmark.base64EncodedString().suffix(24) }
+    let name: String
+    let bookmark: Data
+}
+
 /// Picture formats the image can be saved in. Sterling2 itself wrote BMP and JPEG.
 enum ImageFormat: String, CaseIterable, Identifiable, Codable {
     case png = "PNG"
@@ -73,6 +79,7 @@ final class FractalModel {
             }
             if (1...29).contains(oldValue.render) { lastNonLyapunovRender = oldValue.render }
             saveSettings()
+            refreshLoadedDocumentState()
         }
     }
     private var lastNonLyapunovFormula = FractalParameters().formula
@@ -86,7 +93,12 @@ final class FractalModel {
     var selectedLyapunovMap: Int {
         (101...120).contains(parameters.formula) ? parameters.formula - 100 : lastLyapunovMap
     }
-    var renderingBackend: RenderingBackend = .metal { didSet { saveSettings() } }
+    var renderingBackend: RenderingBackend = .metal {
+        didSet {
+            saveSettings()
+            refreshLoadedDocumentState()
+        }
+    }
     var image: CGImage?
     var isRendering = false
     var progress = 0.0
@@ -112,6 +124,7 @@ final class FractalModel {
 
     var showInspector = false { didSet { saveSettings() } }
     var imageDisplayMode: ImageDisplayMode = .platformDefault { didSet { saveSettings() } }
+    var showLoadedDocumentName = true { didSet { saveSettings() } }
     var isFullScreen = false { didSet { if isFullScreen != oldValue { saveSettings() } } }
     /// The native window is authoritative when capturing settings, even if a notification was missed.
     @ObservationIgnored var fullScreenStateProvider: (() -> Bool?)?
@@ -119,7 +132,7 @@ final class FractalModel {
     var inspectorTab: InspectorTab = .color { didSet { saveSettings() } }
     var showingSavedSettings = false
     var showingHelp = false
-    var savedSettingGroups: Set<SavedSettingGroup> = [.zoom, .inspector, .display, .export] { didSet { saveSettings() } }
+    var savedSettingGroups: Set<SavedSettingGroup> = SavedSettingGroup.defaultSelectedGroups { didSet { saveSettings() } }
     var customImageWidth = ExampleCatalog.startupParameters.width
     var customImageHeight = ExampleCatalog.startupParameters.height
     var showingImageExporter = false
@@ -131,9 +144,18 @@ final class FractalModel {
     var showingParametersExporter = false
     var showingLooExporter = false
     var showingImporter = false
+    private(set) var recentFiles: [RecentFile] = []
+    private(set) var loadedDocumentName: String?
+    private(set) var loadedDocumentIsModified = false
     /// A picture needs embedded settings or an accompanying parameter file to be zoomed.
     var pictureHasParameters = false
 
+    @ObservationIgnored private var loadedDocument: (
+        name: String,
+        parameters: FractalParameters,
+        backend: RenderingBackend,
+        hasParameters: Bool
+    )?
     @ObservationIgnored private var current: FractalImage?
     /// Settings that produced the displayed pixels, rather than un-applied inspector edits.
     @ObservationIgnored private var imageParameters: FractalParameters?
@@ -144,12 +166,58 @@ final class FractalModel {
     @ObservationIgnored private var defaults: UserDefaults?
     @ObservationIgnored private var restoredImageSize = false
     @ObservationIgnored private var preparedInitialImage = false
+    @ObservationIgnored private var canvasAvailableSize: CGSize?
+    @ObservationIgnored private var canvasDisplayScale: CGFloat = 1
     private static let clickZoomBehaviorKey = "clickZoomBehavior"
     private static let savedGroupsKey = "savedSettingGroups"
     private static let savedSettingsKey = "savedAppSettings"
+    private static let showLoadedDocumentNameKey = "showLoadedDocumentName"
+    private static let recentFilesKey = "recentFiles"
+    #if os(macOS)
+    private static let bookmarkCreationOptions: URL.BookmarkCreationOptions = .withSecurityScope
+    private static let bookmarkResolutionOptions: URL.BookmarkResolutionOptions = .withSecurityScope
+    #else
+    private static let bookmarkCreationOptions: URL.BookmarkCreationOptions = []
+    private static let bookmarkResolutionOptions: URL.BookmarkResolutionOptions = []
+    #endif
+
+    private func refreshLoadedDocumentState() {
+        guard let loadedDocument else {
+            loadedDocumentIsModified = false
+            return
+        }
+        loadedDocumentIsModified =
+            (!loadedDocument.hasParameters && imageParameters != nil)
+            || parameters != loadedDocument.parameters
+            || renderingBackend != loadedDocument.backend
+            || imageParameters.map { $0 != loadedDocument.parameters } == true
+    }
+
+    private func clearLoadedDocument() {
+        loadedDocument = nil
+        loadedDocumentName = nil
+        loadedDocumentIsModified = false
+    }
+
+    private func setLoadedDocument(
+        name: String,
+        parameters: FractalParameters,
+        hasParameters: Bool = true
+    ) {
+        loadedDocument = (name, parameters, renderingBackend, hasParameters)
+        loadedDocumentName = name
+        refreshLoadedDocumentState()
+    }
 
     init(defaults: UserDefaults? = .standard) {
         // Keep persistence off until restoration is complete, including assignments made by restore().
+        if let savedValue = defaults?.object(forKey: Self.showLoadedDocumentNameKey) as? Bool {
+            showLoadedDocumentName = savedValue
+        }
+        if let data = defaults?.data(forKey: Self.recentFilesKey),
+           let saved = try? JSONDecoder().decode([RecentFile].self, from: data) {
+            recentFiles = Array(saved.prefix(10))
+        }
         if let groups = defaults?.stringArray(forKey: Self.savedGroupsKey) {
             savedSettingGroups = Set(groups.compactMap(SavedSettingGroup.init(rawValue:)))
         }
@@ -170,6 +238,10 @@ final class FractalModel {
 
     func saveSettings() {
         guard let defaults else { return }
+        defaults.set(showLoadedDocumentName, forKey: Self.showLoadedDocumentNameKey)
+        if let data = try? JSONEncoder().encode(recentFiles) {
+            defaults.set(data, forKey: Self.recentFilesKey)
+        }
         defaults.set(savedSettingGroups.map(\.rawValue).sorted(), forKey: Self.savedGroupsKey)
         let saved = SavedAppSettings(model: self, groups: savedSettingGroups)
         if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: Self.savedSettingsKey) }
@@ -196,6 +268,13 @@ final class FractalModel {
             try Task.checkCancellation()
         } catch { return }
         drawInitialImage(availableSize: availableSize, displayScale: displayScale)
+    }
+
+    func updateCanvasMetrics(availableSize: CGSize, displayScale: CGFloat) {
+        guard availableSize.width.isFinite, availableSize.height.isFinite,
+              availableSize.width > 0, availableSize.height > 0 else { return }
+        canvasAvailableSize = availableSize
+        canvasDisplayScale = displayScale
     }
 
     /// Prepare once, from the real canvas rather than an assumed full-screen device size.
@@ -292,6 +371,7 @@ final class FractalModel {
                     model.image = cg
                     model.imageParameters = p
                     model.progress = fraction
+                    model.refreshLoadedDocumentState()
                     return true
                 }
                 if !keepGoing { finished = false; break }
@@ -334,6 +414,7 @@ final class FractalModel {
                     displayed.renderScale = p.renderScale
                     displayed.colors = p.colors
                     self.imageParameters = displayed
+                    self.refreshLoadedDocumentState()
                 }
                 self.colorBusy = false
                 if self.colorDirty { self.recolor() }
@@ -361,7 +442,9 @@ final class FractalModel {
             image = nil
             imageParameters = nil
             pictureHasParameters = false
+            clearLoadedDocument()
             parameters = p
+            setLoadedDocument(name: example.title, parameters: p)
             draw()
         } catch {
             message = "Could not load \(example.title): \(error.localizedDescription)"
@@ -482,6 +565,16 @@ final class FractalModel {
         parameters.width = min(max(width, 16), 8192)
         parameters.height = min(max(height, 16), 8192)
         draw()
+    }
+
+    func resizeImageToCanvas() {
+        guard let canvasAvailableSize, let imageSize,
+              let size = StartupSizing.fittingImageSize(
+                  availableSize: canvasAvailableSize,
+                  displayScale: canvasDisplayScale,
+                  aspectRatio: imageSize.width / imageSize.height
+              ) else { return }
+        setSize(width: Int(size.width), height: Int(size.height))
     }
 
     func setAntiAlias(_ factor: Int) {
@@ -616,6 +709,35 @@ final class FractalModel {
     }
     #endif
 
+    func clearRecentFiles() {
+        recentFiles = []
+        saveSettings()
+    }
+
+    func savedFile(at url: URL) {
+        rememberRecentFile(url)
+    }
+
+    func openRecentFile(_ recent: RecentFile) {
+        do {
+            var stale = false
+            let url = try URL(
+                resolvingBookmarkData: recent.bookmark,
+                options: Self.bookmarkResolutionOptions,
+                bookmarkDataIsStale: &stale
+            )
+            if stale {
+                recentFiles.removeAll { $0 == recent }
+                saveSettings()
+            }
+            open(urls: [url])
+        } catch {
+            recentFiles.removeAll { $0 == recent }
+            saveSettings()
+            message = "Could not reopen \(recent.name): \(error.localizedDescription)"
+        }
+    }
+
     func parametersData() -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -642,6 +764,8 @@ final class FractalModel {
         var embeddedParameters: FractalParameters?
         var picture: CGImage?
         var pictureURL: URL?
+        var parameterURL: URL?
+        var acceptedURLs: [URL] = []
         var problems: [String] = []
 
         for url in urls {
@@ -651,13 +775,26 @@ final class FractalModel {
             }
             switch FileKind(data: data) {
             case .sterling(let text):
-                do { loadedParameters = try LooFile.parse(text, base: parameters) }
+                do {
+                    loadedParameters = try LooFile.parse(text, base: parameters)
+                    parameterURL = url
+                    acceptedURLs.append(url)
+                }
                 catch { problems.append("\(url.lastPathComponent): \(error.localizedDescription)") }
             case .json:
-                do { loadedParameters = try JSONDecoder().decode(FractalParameters.self, from: data) }
+                do {
+                    loadedParameters = try JSONDecoder().decode(FractalParameters.self, from: data)
+                    parameterURL = url
+                    acceptedURLs.append(url)
+                }
                 catch { problems.append("\(url.lastPathComponent) is not a parameter file this app can read.") }
             case .picture(let cg, let settings):
-                if picture == nil { picture = cg; pictureURL = url; embeddedParameters = settings }
+                if picture == nil {
+                    picture = cg
+                    pictureURL = url
+                    embeddedParameters = settings
+                    acceptedURLs.append(url)
+                }
             case .unknown:
                 problems.append("\(url.lastPathComponent) is not a picture or a parameter file.")
             }
@@ -682,7 +819,10 @@ final class FractalModel {
             }
         }
 
-        if picture != nil || loadedParameters != nil { zoomHistory.removeAll() }
+        if picture != nil || loadedParameters != nil {
+            zoomHistory.removeAll()
+            clearLoadedDocument()
+        }
 
         if var p = loadedParameters {
             if let picture {
@@ -711,7 +851,44 @@ final class FractalModel {
             message = nil
             draw()
         }
+        if picture != nil || loadedParameters != nil,
+           let sourceURL = pictureURL ?? parameterURL {
+            setLoadedDocument(
+                name: sourceURL.deletingPathExtension().lastPathComponent,
+                parameters: parameters,
+                hasParameters: loadedParameters != nil
+            )
+        }
         if !problems.isEmpty { message = problems.joined(separator: " ") }
+        acceptedURLs.reversed().forEach(rememberRecentFile)
+    }
+
+    private func makeRecentFile(for url: URL) -> RecentFile? {
+        guard let bookmark = try? url.bookmarkData(
+            options: Self.bookmarkCreationOptions,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        ) else { return nil }
+        return RecentFile(name: url.lastPathComponent, bookmark: bookmark)
+    }
+
+    private func rememberRecentFile(_ url: URL) {
+        guard let recent = makeRecentFile(for: url) else { return }
+        recentFiles.removeAll {
+            $0.name == recent.name || bookmarkedURL($0) == url.standardizedFileURL
+        }
+        recentFiles.insert(recent, at: 0)
+        recentFiles = Array(recentFiles.prefix(10))
+        saveSettings()
+    }
+
+    private func bookmarkedURL(_ recent: RecentFile) -> URL? {
+        var stale = false
+        return try? URL(
+            resolvingBookmarkData: recent.bookmark,
+            options: Self.bookmarkResolutionOptions,
+            bookmarkDataIsStale: &stale
+        ).standardizedFileURL
     }
 }
 

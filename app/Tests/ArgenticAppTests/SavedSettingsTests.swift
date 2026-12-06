@@ -182,7 +182,12 @@ final class SavedSettingsTests: XCTestCase {
         try withDefaults { defaults in
             defaults.set("keepPosition", forKey: "clickZoomBehavior")
             let model = FractalModel(defaults: defaults)
-            XCTAssertEqual(model.savedSettingGroups, [.zoom, .inspector, .display, .export])
+            XCTAssertEqual(model.savedSettingGroups, SavedSettingGroup.defaultSelectedGroups)
+            #if os(macOS)
+            XCTAssertTrue(model.savedSettingGroups.contains(.fullScreen))
+            #else
+            XCTAssertFalse(model.savedSettingGroups.contains(.fullScreen))
+            #endif
             XCTAssertEqual(model.clickZoomBehavior, .keepPosition)
             model.parameters = customParameters
             model.saveSettings()
@@ -196,10 +201,24 @@ final class SavedSettingsTests: XCTestCase {
     }
 
     @MainActor
+    func testFilenameDisplayDefaultsOnAndPersists() throws {
+        try withDefaults { defaults in
+            let model = FractalModel(defaults: defaults)
+            XCTAssertTrue(model.showLoadedDocumentName)
+
+            model.showLoadedDocumentName = false
+            XCTAssertFalse(FractalModel(defaults: defaults).showLoadedDocumentName)
+
+            model.showLoadedDocumentName = true
+            XCTAssertTrue(FractalModel(defaults: defaults).showLoadedDocumentName)
+        }
+    }
+
+    @MainActor
     func testFirstRunDefaultsRememberInspectorDisplayAndExport() throws {
         try withDefaults { defaults in
             let model = FractalModel(defaults: defaults)
-            XCTAssertEqual(model.savedSettingGroups, [.zoom, .inspector, .display, .export])
+            XCTAssertEqual(model.savedSettingGroups, SavedSettingGroup.defaultSelectedGroups)
             model.showInspector = true
             model.inspectorTab = .fractal
             model.imageDisplayMode = ImageDisplayMode.platformDefault == .fitToWindow ? .actualPixels : .fitToWindow

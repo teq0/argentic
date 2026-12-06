@@ -48,4 +48,24 @@ enum StartupSizing {
         let rounding: FloatingPointRoundingRule = enlarged ? .toNearestOrAwayFromZero : .down
         return CGSize(width: max(16, width.rounded(rounding)), height: max(16, height.rounded(rounding)))
     }
+
+    static func fittingImageSize(
+        availableSize: CGSize,
+        displayScale: CGFloat,
+        aspectRatio: CGFloat
+    ) -> CGSize? {
+        guard availableSize.width.isFinite, availableSize.height.isFinite,
+              availableSize.width > 0, availableSize.height > 0,
+              displayScale.isFinite, displayScale > 0,
+              aspectRatio.isFinite, aspectRatio > 0 else { return nil }
+
+        let maxWidth = min(availableSize.width * displayScale, 8192)
+        let maxHeight = min(availableSize.height * displayScale, 8192)
+        let width = min(maxWidth, maxHeight * aspectRatio)
+        let height = width / aspectRatio
+        return CGSize(
+            width: max(16, width.rounded(.down)),
+            height: max(16, height.rounded(.down))
+        )
+    }
 }

@@ -278,6 +278,93 @@ final class FractalModelTests: XCTestCase {
     }
 
     @MainActor
+    func testRecentFilesPersistAndUserFilesCanBeReopened() async throws {
+        let suite = "ArgenticRecentFilesTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = FractalModel(defaults: defaults)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Recent Fractal.loo")
+        try model.looData().write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        model.open(urls: [url])
+        try await waitForRender(model)
+        XCTAssertEqual(model.recentFiles.map(\.name), ["Recent Fractal.loo"])
+
+        let restored = FractalModel(defaults: defaults)
+        XCTAssertEqual(restored.recentFiles.map(\.name), ["Recent Fractal.loo"])
+        let recent = try XCTUnwrap(restored.recentFiles.first)
+        restored.openRecentFile(recent)
+        try await waitForRender(restored)
+        XCTAssertEqual(restored.loadedDocumentName, "Recent Fractal")
+
+        let example = BundledExample(url: url, previewURL: nil)
+        restored.chooseExample(example)
+        try await waitForRender(restored)
+        XCTAssertEqual(restored.recentFiles.map(\.name), ["Recent Fractal.loo"])
+
+        let savedURL = FileManager.default.temporaryDirectory.appendingPathComponent("Saved Fractal.loo")
+        try restored.looData().write(to: savedURL)
+        defer { try? FileManager.default.removeItem(at: savedURL) }
+        restored.savedFile(at: savedURL)
+        XCTAssertEqual(restored.recentFiles.map(\.name), ["Saved Fractal.loo", "Recent Fractal.loo"])
+
+        restored.clearRecentFiles()
+        XCTAssertTrue(restored.recentFiles.isEmpty)
+        XCTAssertTrue(FractalModel(defaults: defaults).recentFiles.isEmpty)
+    }
+
+    @MainActor
+    func testOpenedDocumentNameAndModifiedStateTrackTheLoadedParameters() async throws {
+        let model = try await renderedModel()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Named Fractal.loo")
+        try Data(model.looData()).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        model.open(urls: [url])
+        try await waitForRender(model)
+        let loaded = model.parameters
+        let loadedBackend = model.renderingBackend
+        XCTAssertEqual(model.loadedDocumentName, "Named Fractal")
+        XCTAssertFalse(model.loadedDocumentIsModified)
+
+        model.parameters.colors.offset[0] += 1
+        model.draw()
+        try await waitForRender(model)
+        XCTAssertTrue(model.loadedDocumentIsModified)
+
+        model.setUseMetal(model.renderingBackend != .metal)
+        try await waitForRender(model)
+        XCTAssertTrue(model.loadedDocumentIsModified)
+
+        model.setUseMetal(loadedBackend == .metal)
+        try await waitForRender(model)
+        model.parameters = loaded
+        model.draw()
+        try await waitForRender(model)
+        XCTAssertFalse(model.loadedDocumentIsModified)
+    }
+
+    @MainActor
+    func testChoosingBundledExampleShowsItsNameWithoutNamingTheStartupImage() async throws {
+        let model = try await renderedModel()
+        XCTAssertNil(model.loadedDocumentName)
+
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("example12a.loo")
+        try model.looData().write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let source = url
+        let example = BundledExample(url: source, previewURL: nil)
+        model.chooseExample(example)
+        try await waitForRender(model)
+
+        XCTAssertEqual(model.loadedDocumentName, example.title)
+        XCTAssertFalse(model.loadedDocumentIsModified)
+        model.chooseFormula(model.parameters.formula == 1 ? 2 : 1)
+        XCTAssertTrue(model.loadedDocumentIsModified)
+    }
+
+    @MainActor
     func testPNGAndJPEGEmbedExactSettingsAndReopenForZooming() async throws {
         let model = try await renderedModel()
         model.parameters.viewport.xMin = -2.123456789012345
@@ -299,6 +386,8 @@ final class FractalModelTests: XCTestCase {
             let reopened = FractalModel(defaults: nil)
             reopened.open(urls: [url])
             XCTAssertNotNil(reopened.image)
+            XCTAssertEqual(reopened.loadedDocumentName, url.deletingPathExtension().lastPathComponent)
+            XCTAssertFalse(reopened.loadedDocumentIsModified)
             XCTAssertTrue(reopened.pictureHasParameters)
             XCTAssertEqual(reopened.parameters, expected)
             XCTAssertFalse(reopened.isRendering, "Opening must preserve the saved picture")
@@ -334,6 +423,8 @@ final class FractalModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         let reopened = FractalModel(defaults: nil)
         reopened.open(urls: [url])
+        XCTAssertEqual(reopened.loadedDocumentName, url.deletingPathExtension().lastPathComponent)
+        XCTAssertFalse(reopened.loadedDocumentIsModified)
         XCTAssertFalse(reopened.pictureHasParameters)
         XCTAssertFalse(reopened.canZoom)
         reopened.smallZoom(inward: true)
@@ -341,6 +432,9 @@ final class FractalModelTests: XCTestCase {
         let png = try XCTUnwrap(reopened.imageData(as: .png))
         let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
         XCTAssertNil(ImageSettings.parameters(from: source))
+        reopened.draw()
+        try await waitForRender(reopened)
+        XCTAssertTrue(reopened.loadedDocumentIsModified)
     }
 
     @MainActor

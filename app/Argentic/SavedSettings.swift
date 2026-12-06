@@ -13,6 +13,14 @@ enum SavedSettingGroup: String, CaseIterable, Identifiable, Codable {
         #endif
     }
 
+    static var defaultSelectedGroups: Set<Self> {
+        #if os(macOS)
+        [.zoom, .inspector, .display, .export, .fullScreen]
+        #else
+        [.zoom, .inspector, .display, .export]
+        #endif
+    }
+
     var id: String { rawValue }
     var title: String {
         switch self {

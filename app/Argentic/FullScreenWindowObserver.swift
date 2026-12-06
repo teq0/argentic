@@ -11,9 +11,11 @@ extension Notification.Name {
 @MainActor
 final class ApplicationLifecycle: NSObject, NSApplicationDelegate {
     private let editMenuPolicy = ImageEditMenuPolicy()
+    private let metalShortcutMenuPolicy = MetalShortcutMenuPolicy()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         editMenuPolicy.install()
+        metalShortcutMenuPolicy.install()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

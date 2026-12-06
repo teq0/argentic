@@ -19,7 +19,7 @@ private func numbered(_ entry: CatalogEntry) -> String {
 }
 
 private func groupTitle(_ title: String, range: ClosedRange<Int>, selected: Int) -> String {
-    range.contains(selected) ? "\(title) — \(selected)" : title
+    range.contains(selected) ? "\(title) (\(selected))" : title
 }
 
 struct FileMenuContent: View {
@@ -28,6 +28,17 @@ struct FileMenuContent: View {
     var body: some View {
         Button("Open Picture or Parameters…") { model.showingImporter = true }
             .keyboardShortcut("o")
+        Menu("Recent Files") {
+            if model.recentFiles.isEmpty {
+                Text("No Recent Files").disabled(true)
+            } else {
+                ForEach(model.recentFiles) { recent in
+                    Button(recent.name) { model.openRecentFile(recent) }
+                }
+                Divider()
+                Button("Clear Recent Files") { model.clearRecentFiles() }
+            }
+        }
         Divider()
         Menu("Save Image As") {
             ForEach(ImageFormat.allCases) { format in
@@ -60,7 +71,7 @@ struct SmallZoomStepPicker: View {
     @Bindable var model: FractalModel
 
     var body: some View {
-        Picker("Small Zoom Step — \(model.smallZoomStep.rawValue)%", selection: $model.smallZoomStep) {
+        Picker("Small Zoom Step (\(model.smallZoomStep.rawValue)%)", selection: $model.smallZoomStep) {
             ForEach(SmallZoomStep.allCases) { step in
                 Text("\(step.rawValue)%").tag(step)
             }
@@ -78,6 +89,7 @@ struct ViewMenuContent: View {
                 Text(mode.title).tag(mode)
             }
         }
+        Toggle("Show Filename in Toolbar", isOn: $model.showLoadedDocumentName)
     }
 }
 
@@ -112,6 +124,9 @@ struct ImageMenuContent: View {
         Toggle("Use Metal GPU Rendering", isOn: Binding(
             get: { model.renderingBackend == .metal }, set: { model.setUseMetal($0) }
         ))
+        .keyboardShortcut("m", modifiers: .command)
+        Button("Resize Image to Display Area") { model.resizeImageToCanvas() }
+            .disabled(model.image == nil || model.isRendering)
         Button("Back") { model.goBack() }
             .keyboardShortcut("[")
             .disabled(!model.canGoBack)
@@ -192,7 +207,7 @@ struct RenderMenuContent: View {
                     }
                 }
             }
-            Menu(model.isLyapunovEnabled ? "Derivative — \(model.parameters.lyapunovDerivative)" : "Derivative") {
+            Menu(model.isLyapunovEnabled ? "Derivative (\(model.parameters.lyapunovDerivative))" : "Derivative") {
                 ForEach(Catalog.lyapunovDerivatives) { entry in
                     MenuChoice(title: numbered(entry), selected: model.isLyapunovEnabled && model.parameters.lyapunovDerivative == entry.id) {
                         model.chooseLyapunovDerivative(entry.id)
@@ -200,7 +215,7 @@ struct RenderMenuContent: View {
                 }
             }
             .disabled(!model.isLyapunovEnabled)
-            Menu(model.isLyapunovEnabled ? "Mapping — \(model.parameters.lyapunovMapping)" : "Mapping") {
+            Menu(model.isLyapunovEnabled ? "Mapping (\(model.parameters.lyapunovMapping))" : "Mapping") {
                 ForEach(Catalog.lyapunovMappings) { entry in
                     MenuChoice(title: numbered(entry), selected: model.isLyapunovEnabled && model.parameters.lyapunovMapping == entry.id) {
                         model.chooseLyapunovMapping(entry.id)
@@ -225,14 +240,14 @@ struct ColorMenuContent: View {
                 }
             }
         }
-        Menu("RGB — \(model.parameters.rgbOrder)") {
+        Menu("RGB (\(model.parameters.rgbOrder))") {
             ForEach(Array(Catalog.rgbOrders.enumerated()), id: \.offset) { index, name in
                 MenuChoice(title: "\(index + 1).) \(name)", selected: model.parameters.rgbOrder == index + 1) {
                     model.chooseRGBOrder(index + 1)
                 }
             }
         }
-        Menu("Transform — \(model.parameters.orbitTransform)") {
+        Menu("Transform (\(model.parameters.orbitTransform))") {
             ForEach(Catalog.transforms) { entry in
                 MenuChoice(title: String(format: "%02d.) ", entry.id) + entry.title, selected: model.parameters.orbitTransform == entry.id) {
                     model.chooseTransform(entry.id)

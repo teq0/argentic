@@ -62,17 +62,17 @@ For finer adjustments, use the toolbar's small zoom-out/in buttons and percentag
 
 ## Remembering app settings
 
-Open **Dialogs → Saved Settings…** (or **Argentic → Settings…**, ⌘, on macOS) to choose which groups to restore on the next launch: zoom controls, rendering backend, fractal/render, colours, image size/anti-aliasing, view coordinates, inspector, image display, and export format. On first run, zoom controls, inspector, image display and export format are remembered by default; existing saved group selections are preserved. Unchecked groups use built-in defaults next time; unchecking a group does not change the current session.
+Open **Dialogs → Saved Settings…** (or **Argentic → Settings…**, ⌘, on macOS) to choose which groups to restore on the next launch: zoom controls, rendering backend, fractal/render, colours, image size/anti-aliasing, view coordinates, inspector, image display, export format, and full-screen state (macOS). On first run, zoom controls, inspector, image display and export format are remembered by default, along with full-screen state on macOS; existing saved group selections are preserved. Unchecked groups use built-in defaults next time; unchecking a group does not change the current session.
 
 Selected settings are saved as they change and when the app closes or enters the background. Images and Back history are not restored; the app renders the restored parameters on launch. Save a PNG/JPEG with embedded settings or a parameter file to keep a particular fractal independently of app defaults.
 
 On macOS, use the default **View → Enter/Exit Full Screen** command and the shortcut shown in that menu, or the green window button. Argentic does not add a duplicate command or override the system shortcut.
 
-To remember full screen, enable **Full-Screen State** in **Dialogs → Saved Settings…** (or **Argentic → Settings…**) and choose **Save**. This option is off by default. The main fractal window's native state is captured before quit teardown and restored once the next launch's window is visible and ready. When unchecked, the next launch starts windowed without changing the current window. See [FEATURES.md](FEATURES.md) or in-app Help for details.
+**Full-Screen State** is enabled by default on macOS in **Dialogs → Saved Settings…** (or **Argentic → Settings…**). The main fractal window's native state is captured before quit teardown and restored once the next launch's window is visible and ready. When unchecked, the next launch starts windowed without changing the current window. See [FEATURES.md](FEATURES.md) or in-app Help for details.
 
 ## CPU and GPU rendering
 
-**Image → Use Metal GPU Rendering** switches between Metal (on, the default) and CPU software rendering (off). Switching re-renders the current fractal without changing its parameters or zoom history. CPU rendering uses multiple CPU workers and double precision for all computation and colouring; it does not require a Metal device. It is slower, but supports deeper zooms before losing precision. The status bar identifies the selected backend. To remember the choice, enable **Rendering Backend** in Saved Settings.
+**Image → Use Metal GPU Rendering** (**⌘M**) switches between Metal (on, the default) and CPU software rendering (off). On macOS, ⌘M replaces the usual Minimize shortcut; Minimize remains available in the Window menu. Switching re-renders the current fractal without changing its parameters or zoom history. CPU rendering uses multiple CPU workers and double precision for all computation and colouring; it does not require a Metal device. It is slower, but supports deeper zooms before losing precision. The status bar identifies the selected backend. To remember the choice, enable **Rendering Backend** in Saved Settings.
 
 ## Development
 

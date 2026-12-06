@@ -4,16 +4,19 @@ Argentic is a macOS and iOS fractal explorer inspired by Sterling2. Explore form
 
 This guide is also bundled with the app as offline Help. On macOS choose **Help → Argentic Help** or press **Command–?**. On iOS choose **Menu → Argentic Help**. Search Help by topic name or words in its contents.
 
-Argentic works with one image at a time. On macOS there is one main image window, without window tabs or tab-management commands. Opening a picture, parameter file or example replaces the current image. Help opens in a separate window, not another image tab.
+### Getting started
 
-## Getting started
+The main concept is that each pixel represents a point in a mathematical plane. The selected Formula repeatedly applies an equation to generate a sequence of values, called an orbit, until a stopping condition or the iteration limit is reached. The Render method extracts information from that orbit, for example how many iterations it took to escape, and the Colour settings turn those results into a pixel colour. Zoom in and out using picture clicks or the toolbar buttons to explore finer details. Try an example from the Examples menu, then change Render or Colour to see how the same formula can produce different images. Also try the different RGB options to switch the primary colours around.
+
+Argentic works with one image at a time. Files saved with Argentic will contain their settings, so when re-opened you can continue to explore. It can also load and save settings without saving the image, these are in `.loo` files, and so are compatible with the original Sterling2 app.
 
 - The app draws a fractal automatically when its main view opens. On a fresh configuration, its starting parameters come from **Example 1** (`examples/example1.loo`). Selected saved-setting groups override that starting preset on later launches.
 - Click or tap the picture to zoom in. To zoom out instead, choose **Zoom Out** in the toolbar zoom-mode menu's **Zoom In/Out** section.
-- Open **Controls** (the sliders icon) to show the Colour, Fractal and Size panels.
 - Choose a **Formula**, a **Render** method, and a **Colour** blend from the menus. Menu choices usually update the image immediately.
-- For text-field edits in the Fractal panel, use its **Apply** button. In the Size panel, enter a width and height in **Custom Size** and choose **Apply**.
+- For more fine-grained control of all parameters open **Controls** (the sliders icon) to show the Colour, Fractal and Size panels.
+- For text-field edits in the Fractal panel, use its **Apply** button. To use a custom image size, in the Size panel, enter a width and height in **Custom Size** and choose **Apply**.
 - Save as PNG to keep a lossless picture with embedded fractal settings, then open that picture to continue exploring.
+- You can control what settings are saved and restored between sessions, enable all if you want the app to reopen exactly where you left off.
 
 On macOS use the menu bar. On iOS the toolbar's **Menu** contains File, Edit, View, Examples, Image, Formula, Render, Colour, Dialogs and Help actions. Some toolbar controls may move into the system's overflow menu when space is limited.
 
@@ -23,6 +26,7 @@ Choose **View → Image Display** on macOS, or **Menu → View → Image Display
 
 - **Actual Pixels (100%)** is the macOS default. Each image pixel occupies one physical display pixel, including on Retina screens. Small images are not enlarged to fill the window; oversized images can be scrolled horizontally and vertically.
 - **Fit to Window** is the iOS default. The whole image is scaled to the available area while preserving its aspect ratio. This can enlarge a low-resolution image and make it look soft; it does not create additional image detail.
+- **Resize image to display window** changes the dimensions of the image to the largest size that will fit in the current display area while keeping the existing aspect ratio. Use this if you want a 1-to-1 point-to-pixel rendering using the available screen area. Note that using **Actual Pixels (100%)** also gives 1-to-1 points-to-pixels, and that the Resize option will likely give an image size that is not a "standard" size e.g. 1600x1200 etc.
 
 The status bar shows output dimensions and display magnification. **Fit · 200%**, for example, means the existing pixels are being enlarged twofold for viewing, not that the image has been rendered at twice its resolution. For more actual detail, increase Width/Height in the Size panel and Apply.
 
@@ -35,6 +39,30 @@ On macOS, use the scroll bars, mouse wheel or trackpad to explore an oversized i
 Switching display mode does not render again, change output resolution or complex-plane bounds, or clear Back history. Scrolling moves only the displayed picture, not the fractal coordinates. Existing click and rectangle zoom tools continue to use image-pixel coordinates in either display mode. This setting is separate from the renderer's complex-plane aspect fitting.
 
 **Image Display** in Saved Settings remembers the mode between launches and is enabled by default on first run. When unchecked, the platform default is used. Display mode and scroll position are not stored in exported fractal settings; scroll position is not restored on launch.
+
+Choose **View → Show Filename in Toolbar** to show or hide the current document
+name. It is enabled by default and the preference is remembered.
+
+Choose **Image → Resize Image to Display Area** to change the rendered image's
+actual pixel dimensions to the largest size that fits the current display area
+at the device's backing resolution. The current aspect ratio is preserved and
+the image is rendered again. This differs from **Fit to Window**, which only
+changes how the existing pixels are displayed.
+
+## CPU and Metal GPU rendering
+
+Most modern Apple devices have in-built GPUs which can greatly speed up the computations for rendering the formulae. Apple provide a standard library called Metal Shader Language (aka "Metal") for using a device's GPUs.
+
+**Image → Use Metal GPU Rendering** (**Command–M**) selects the rendering backend and renders the current fractal again:
+
+- **On** (default): Metal compute kernels run iteration, orbit reduction and colouring on the GPU using single precision.
+- **Off**: multiple CPU workers perform software rendering and colouring using double precision. No Metal device is required for this backend.
+
+Both backends support the formula/render catalog, recolouring, anti-aliasing, progressive display and Abort. Switching preserves parameters and zoom history. Remember the choice by enabling **Rendering Backend** in Saved Settings.
+
+CPU rendering is generally slower, but double precision allows deeper zooms before adjacent pixels become numerically indistinguishable. The backends can produce different results in chaotic or numerically sensitive regions; they are not guaranteed to produce identical pixels.
+
+The status bar warns when the selected backend's precision is inadequate. Rendering still proceeds after the warning. If a GPU image becomes blocky at a deep zoom, try CPU rendering. CPU double precision also has a finite limit. If memory allocation fails, reduce image size, anti-aliasing or iterations.
 
 ## Bundled examples and the starting image
 
@@ -199,27 +227,20 @@ Anti-aliasing options are **Off, 2:1, 3:1 and 4:1**. The renderer computes multi
 
 With complex-plane aspect fitting enabled, the renderer expands the shorter view axis as needed to keep pixels square. Reset Coordinates enables aspect fitting. Sterling .loo imports disable it to preserve their original bounds, which may appear stretched at a different image aspect ratio. This changes rendered coordinates and is separate from **View → Image Display → Fit to Window**, which only scales the existing picture for viewing.
 
-## CPU and Metal GPU rendering
-
-**Image → Use Metal GPU Rendering** selects the rendering backend and renders the current fractal again:
-
-- **On** (default): Metal compute kernels run iteration, orbit reduction and colouring on the GPU using single precision.
-- **Off**: multiple CPU workers perform software rendering and colouring using double precision. No Metal device is required for this backend.
-
-Both backends support the formula/render catalog, recolouring, anti-aliasing, progressive display and Abort. Switching preserves parameters and zoom history. Remember the choice by enabling **Rendering Backend** in Saved Settings.
-
-CPU rendering is generally slower, but double precision allows deeper zooms before adjacent pixels become numerically indistinguishable. The backends can produce different results in chaotic or numerically sensitive regions; they are not guaranteed to produce identical pixels.
-
-The status bar warns when the selected backend's precision is inadequate. Rendering still proceeds after the warning. If a GPU image becomes blocky at a deep zoom, try CPU rendering. CPU double precision also has a finite limit. If memory allocation fails, reduce image size, anti-aliasing or iterations.
-
 ## Opening pictures and parameter files
 
 Choose **File → Open Picture or Parameters…**. You can select an image, a Sterling **.loo** file, an Argentic **JSON** parameter file, or an image together with its parameter file. Files are identified by their contents, not only their extensions.
+
+The File menu keeps a **Recent Files** list for the ten most recently opened or
+saved user files. It can reopen images and parameter files and offers **Clear
+Recent Files**. Bundled Examples and images saved directly to Photos are not
+included because they are not user files chosen through the file exporters.
 
 - A picture is displayed as saved; opening it does not immediately recompute the fractal.
 - A PNG/JPEG exported by Argentic can restore parameters from its embedded metadata. You can zoom it immediately, or use Draw to reconstruct its field for recolouring.
 - A parameter file opened on its own is rendered immediately.
 - An image without settings can be viewed and exported, but cannot be zoomed as a fractal. Draw replaces it with a render of the current parameters.
+- The toolbar shows the name of an opened file or a preset chosen from the Examples menu when **Show Filename in Toolbar** is enabled. Filenames omit their extension, while the automatic startup Example 1 has no document name. A superscript asterisk indicates that its image settings or displayed render have changed since it was loaded.
 
 When opening an image, settings take priority in this order:
 
@@ -276,9 +297,9 @@ Choose **Dialogs → Saved Settings…**, or **Argentic → Settings…** on mac
 - **Inspector**: visibility and selected panel.
 - **Image Display**: Fit to Window or Actual Pixels (100%).
 - **Export Format**: the last chosen image export format.
-- **Full-Screen State** (macOS only): the main fractal window's native full-screen/windowed state. Enable this to restore it on the next launch; it is not selected by default.
+- **Full-Screen State** (macOS only): the main fractal window's native full-screen/windowed state. It is selected by default on first run; disable it to stop restoring the state on the next launch.
 
-On first run, Zoom Controls, Inspector, Image Display and Export Format are remembered by default. Existing saved group selections are preserved. Unchecked groups use built-in defaults at the next launch; unchecking a group does not change the current image or controls. Selected settings are checkpointed as they change and when the app closes or enters the background, including on iOS where an exit notification is not guaranteed.
+On first run, Zoom Controls, Inspector, Image Display and Export Format are remembered by default, along with Full-Screen State on macOS. Existing saved group selections are preserved. Unchecked groups use built-in defaults at the next launch; unchecking a group does not change the current image or controls. Selected settings are checkpointed as they change and when the app closes or enters the background, including on iOS where an exit notification is not guaranteed.
 
 Images, Back history, rectangle selections and open export/import dialogs are not restored. The main view draws a new picture from the restored parameters. Save a picture or parameter file to keep a particular fractal independently of startup defaults.
 
@@ -299,7 +320,7 @@ On macOS, use the default **View → Enter/Exit Full Screen** command or the gre
 ### Remembering full-screen state
 
 - Open **Dialogs → Saved Settings…** or **Argentic → Settings…**.
-- Enable **Full-Screen State**, then choose **Save**. This option is off by default.
+- Enable **Full-Screen State** (selected by default on first run), then choose **Save**.
 - Enter or exit full screen using either native control. When you quit, Argentic captures the main fractal window's state before macOS tears down its full-screen presentation.
 - On the next launch, the app restores that state after the main window is visible, key and has had a short settling period. Full screen may therefore appear after the window first opens, rather than immediately. If macOS ignores the initial request, the app retries up to three times. The saved preference is retained while restoration is pending or unsuccessful; the initial windowed frame does not count as choosing windowed mode.
 
@@ -312,6 +333,7 @@ The app's keyboard shortcuts include:
 - **Command–O**: Open Picture or Parameters.
 - **Command–C**: Copy Image.
 - **Command–D**: Draw.
+- **Command–M**: Toggle Metal GPU rendering on/off. On macOS this replaces the usual Minimize shortcut; Minimize remains available in the Window menu.
 - **Command–[**: Back.
 - **Command–0**: Reset Coordinates.
 - **Command–Return**: Apply Fractal panel edits when that panel is available.
