@@ -26,7 +26,7 @@ defaults:
 jobs:
   build:
     name: Test, sign and notarize Universal app
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 240
     outputs:
       tag: ${{ steps.version.outputs.tag }}
@@ -55,24 +55,24 @@ jobs:
           ref: refs/tags/${{ steps.version.outputs.tag }}
           persist-credentials: false
 
-      - name: Install build tools
-        run: |
-          brew install mise xcodegen
-          xcodebuild -version
-
-      - name: Test available backends
+      - name: Set up mise
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.11.11
+          install: false
+          cache: false
         env:
           MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/mise.toml
+
+      - name: Install XcodeGen
         run: |
-          # Hosted Intel macOS runners may expose a Metal API but have no usable GPU.
-          # Only run the full suite on Apple Silicon with an available Metal device.
-          if [[ "$(uname -m)" == "arm64" ]] && xcrun swift -e 'import Metal; import Darwin; exit(MTLCreateSystemDefaultDevice() == nil ? 1 : 0)'; then
-            mise run test
-            mise run test-app
-          else
-            echo '::warning::A usable Metal GPU is unavailable on this runner. Running the CI-safe test subset; GPU-dependent and app rendering tests require a physical Mac.'
-            mise run test-ci
-          fi
+          brew install xcodegen
+          xcodebuild -version
+
+      - name: Run CI-safe tests
+        env:
+          MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/mise.toml
+        run: mise run test-ci
 
       - name: Import Developer ID and notarization credentials
         env:

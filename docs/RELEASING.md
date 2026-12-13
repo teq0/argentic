@@ -151,11 +151,11 @@ appropriate. Do not run this workflow against unreviewed code.
    an associated GitHub Release; deleting a tag does not delete a release or
    its assets.
 
-3. Watch **Actions → Release macOS**. Tests run first. Hosted Intel runners run
-   a small CI-safe package-test subset instead of the long Oracle suite.
-   The full package and app suites run on Apple Silicon only when a Metal device
-   is available. Run the full
-   `mise run test` and `mise run test-app` suites on a physical Mac before release.
+3. Watch **Actions → Release macOS**. The Apple Silicon runner executes a small
+   CI-safe package-test subset instead of the full package and app suites.
+   Both release workflows install `mise` using its GitHub Action and XcodeGen
+   using Homebrew.
+   Run `mise run test` and `mise run test-app` on a physical Mac before release.
    The interactive native Spaces test remains opt-in and is not run on CI.
 4. Watch **Actions → Release iOS** as well. It runs the CI-safe core test subset,
    archives and validates an IPA, uploads the IPA as an artifact, and sends it to
@@ -234,7 +234,7 @@ The archive and exported IPA are written beneath `app/.build/ios-release/`.
   that the App Record exists, and that the bundle ID and signing capabilities in
   the profile match the generated archive. Check the `altool` upload output for
   validation details.
-- **Xcode image changes:** CI selects Xcode 26.3 on `macos-15-intel`. Update
+- **Xcode image changes:** CI selects Xcode 26.3 on Apple Silicon `macos-15`. Update
   `DEVELOPER_DIR` and the runner label together if GitHub removes that version.
   The app's minimum macOS and iOS versions remain 14.0 and 17.0 respectively,
   regardless of the build host.
