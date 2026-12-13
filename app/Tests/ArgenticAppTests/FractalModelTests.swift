@@ -25,6 +25,18 @@ final class FractalModelTests: XCTestCase {
         XCTAssertFalse(model.isRendering, "Render timed out")
     }
 
+    @MainActor
+    func testGPUPrecisionWarningShowsBackendShortcut() async throws {
+        let model = FractalModel(defaults: nil)
+        model.parameters.width = 32
+        model.parameters.height = 24
+        model.parameters.maxIterations = 4
+        model.parameters.viewport = Viewport(xMin: 1, xMax: 1.00000001, yMin: 1, yMax: 1.00000001)
+        model.draw()
+        XCTAssertEqual(model.message, "Zoom is beyond single-precision GPU accuracy; try CPU rendering (⌘M) for deeper zooms.")
+        try await waitForRender(model)
+    }
+
     func testCustomImageSizeValidation() {
         XCTAssertEqual(CustomImageSize.dimensions(width: "1234", height: "567")?.width, 1234)
         XCTAssertEqual(CustomImageSize.dimensions(width: "1234", height: "567")?.height, 567)
@@ -262,6 +274,34 @@ final class FractalModelTests: XCTestCase {
     }
 
     @MainActor
+    func testResetCenterChoiceAppliesOnlyToNonJuliaResets() async throws {
+        let model = try await renderedModel()
+        model.parameters.juliaMode = false
+        let original = model.parameters.viewport
+        model.resetCenter = .origin
+        XCTAssertEqual(model.parameters.viewport, original)
+        model.parameters.fitAspect = false
+        model.resetCoordinates()
+        try await waitForRender(model)
+        XCTAssertEqual(model.parameters.viewport, Viewport(xMin: -2, xMax: 2, yMin: -1.5, yMax: 1.5))
+        XCTAssertTrue(model.parameters.fitAspect)
+
+        model.resetCenter = .mandelbrot
+        model.resetCoordinates()
+        try await waitForRender(model)
+        XCTAssertEqual(model.parameters.viewport, .default)
+
+        model.parameters.juliaMode = true
+        model.resetCoordinates()
+        try await waitForRender(model)
+        XCTAssertEqual(model.parameters.viewport, Viewport(xMin: -2, xMax: 2, yMin: -1.5, yMax: 1.5))
+        model.resetCenter = .origin
+        model.resetCoordinates()
+        try await waitForRender(model)
+        XCTAssertEqual(model.parameters.viewport, Viewport(xMin: -2, xMax: 2, yMin: -1.5, yMax: 1.5))
+    }
+
+    @MainActor
     func testOpeningParametersClearsHistory() async throws {
         let model = try await renderedModel()
         let data = model.parametersData()
@@ -312,6 +352,36 @@ final class FractalModelTests: XCTestCase {
         restored.clearRecentFiles()
         XCTAssertTrue(restored.recentFiles.isEmpty)
         XCTAssertTrue(FractalModel(defaults: defaults).recentFiles.isEmpty)
+    }
+
+    @MainActor
+    func testSavingImageOrLooUpdatesNameAndClearsModifiedIndicator() async throws {
+        let model = try await renderedModel()
+        let originalURL = FileManager.default.temporaryDirectory.appendingPathComponent("Original Image.png")
+        try XCTUnwrap(model.imageData(as: .png)).write(to: originalURL)
+        defer { try? FileManager.default.removeItem(at: originalURL) }
+        model.savedFile(at: originalURL)
+
+        model.parameters.maxIterations += 1
+        model.draw()
+        try await waitForRender(model)
+        XCTAssertTrue(model.loadedDocumentIsModified)
+
+        let imageURL = FileManager.default.temporaryDirectory.appendingPathComponent("Saved Image.png")
+        try XCTUnwrap(model.imageData(as: .png)).write(to: imageURL)
+        defer { try? FileManager.default.removeItem(at: imageURL) }
+        model.savedFile(at: imageURL)
+        XCTAssertEqual(model.loadedDocumentName, "Saved Image")
+        XCTAssertFalse(model.loadedDocumentIsModified)
+
+        model.parameters.maxIterations += 1
+        XCTAssertTrue(model.loadedDocumentIsModified)
+        let looURL = FileManager.default.temporaryDirectory.appendingPathComponent("Saved Parameters.loo")
+        try model.looData().write(to: looURL)
+        defer { try? FileManager.default.removeItem(at: looURL) }
+        model.savedFile(at: looURL)
+        XCTAssertEqual(model.loadedDocumentName, "Saved Parameters")
+        XCTAssertFalse(model.loadedDocumentIsModified)
     }
 
     @MainActor
@@ -456,6 +526,10 @@ final class FractalModelTests: XCTestCase {
                 let zoomedView = model.renderedViewport
                 XCTAssertEqual(zoomedView.width, view.width / step.factor, accuracy: 1e-12)
                 XCTAssertEqual(zoomedView.height, view.height / step.factor, accuracy: 1e-12)
+                if step == .fifty {
+                    XCTAssertEqual(zoomedView.width, view.width / 1.5, accuracy: 1e-12)
+                    XCTAssertEqual(zoomedView.height, view.height / 1.5, accuracy: 1e-12)
+                }
                 XCTAssertEqual((zoomedView.xMin + zoomedView.xMax) / 2, (view.xMin + view.xMax) / 2, accuracy: 1e-12)
                 XCTAssertEqual((zoomedView.yMin + zoomedView.yMax) / 2, (view.yMin + view.yMax) / 2, accuracy: 1e-12)
                 XCTAssertNil(model.selection)

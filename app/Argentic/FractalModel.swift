@@ -14,9 +14,29 @@ enum SmallZoomStep: Int, CaseIterable, Identifiable, Codable {
     case five = 5
     case ten = 10
     case twentyFive = 25
+    case fifty = 50
 
     var id: Int { rawValue }
     var factor: Double { 1 + Double(rawValue) / 100 }
+}
+
+enum ResetCenter: String, CaseIterable, Identifiable, Codable {
+    case mandelbrot, origin
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .mandelbrot: return "−0.5, 0"
+        case .origin: return "0, 0"
+        }
+    }
+
+    var viewport: Viewport {
+        switch self {
+        case .mandelbrot: return .default
+        case .origin: return Viewport(xMin: -2, xMax: 2, yMin: -1.5, yMax: 1.5)
+        }
+    }
 }
 
 enum ClickZoomBehavior: String, CaseIterable, Identifiable, Codable, Sendable {
@@ -107,6 +127,7 @@ final class FractalModel {
     var zoomMode: ZoomMode = .click { didSet { saveSettings() } }
     var zoomOutOnClick = false { didSet { saveSettings() } }
     var smallZoomStep: SmallZoomStep = .five { didSet { saveSettings() } }
+    var resetCenter: ResetCenter = .mandelbrot { didSet { saveSettings() } }
     var canZoom: Bool { !isRendering && image != nil && (current != nil || pictureHasParameters) }
     var clickZoomBehavior: ClickZoomBehavior = .defaultBehavior {
         didSet { saveSettings() }
@@ -154,7 +175,8 @@ final class FractalModel {
         name: String,
         parameters: FractalParameters,
         backend: RenderingBackend,
-        hasParameters: Bool
+        hasParameters: Bool,
+        renderedParameters: FractalParameters?
     )?
     @ObservationIgnored private var current: FractalImage?
     /// Settings that produced the displayed pixels, rather than un-applied inspector edits.
@@ -190,7 +212,7 @@ final class FractalModel {
             (!loadedDocument.hasParameters && imageParameters != nil)
             || parameters != loadedDocument.parameters
             || renderingBackend != loadedDocument.backend
-            || imageParameters.map { $0 != loadedDocument.parameters } == true
+            || imageParameters.map { $0 != loadedDocument.renderedParameters } == true
     }
 
     private func clearLoadedDocument() {
@@ -204,7 +226,7 @@ final class FractalModel {
         parameters: FractalParameters,
         hasParameters: Bool = true
     ) {
-        loadedDocument = (name, parameters, renderingBackend, hasParameters)
+        loadedDocument = (name, parameters, renderingBackend, hasParameters, hasParameters ? parameters : nil)
         loadedDocumentName = name
         refreshLoadedDocumentState()
     }
@@ -288,8 +310,7 @@ final class FractalModel {
         let outputUnchanged = parameters.width == startup.width && parameters.height == startup.height
             && parameters.antiAlias == startup.antiAlias
         if !restoredImageSize && outputUnchanged {
-            let size = StartupSizing.imageSize(availableSize: availableSize, displayScale: displayScale,
-                aspectRatio: CGFloat(parameters.viewport.width / parameters.viewport.height))
+            let size = StartupSizing.imageSize(availableSize: availableSize, displayScale: displayScale)
             customImageWidth = Int(size.width)
             customImageHeight = Int(size.height)
             var p = parameters
@@ -312,7 +333,7 @@ final class FractalModel {
         }
         guard FractalImage.precisionIsAdequate(for: parameters, backend: renderingBackend) else {
             message = renderingBackend == .metal
-                ? "Zoom is beyond single-precision GPU accuracy; try CPU rendering for deeper zooms."
+                ? "Zoom is beyond single-precision GPU accuracy; try CPU rendering (⌘M) for deeper zooms."
                 : "Zoom is beyond double-precision CPU accuracy; the image will look blocky."
             return drawAfterWarning()
         }
@@ -549,7 +570,7 @@ final class FractalModel {
         parameters.fitAspect = true
         parameters.viewport = parameters.juliaMode
             ? Viewport(xMin: -2, xMax: 2, yMin: -1.5, yMax: 1.5)
-            : .default
+            : resetCenter.viewport
         draw()
     }
 
@@ -715,6 +736,10 @@ final class FractalModel {
     }
 
     func savedFile(at url: URL) {
+        let name = url.deletingPathExtension().lastPathComponent
+        loadedDocument = (name, parameters, renderingBackend, true, imageParameters)
+        loadedDocumentName = name
+        refreshLoadedDocumentState()
         rememberRecentFile(url)
     }
 

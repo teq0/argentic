@@ -1,6 +1,6 @@
 # Argentic Features and Help
 
-Argentic is a macOS and iOS fractal explorer inspired by Sterling2. Explore formulas, change how their orbits are rendered and coloured, zoom into details, and save images with the settings needed to continue exploring later.
+Argentic is a macOS and iOS fractal explorer inspired by the [Sterling2 application for Windows by Tad Boniecki](https://www.soler7.com/Fractals/Sterling2.html). Explore formulas, change how their orbits are rendered and coloured, zoom into details, and save images with the settings needed to continue exploring later.
 
 This guide is also bundled with the app as offline Help. On macOS choose **Help → Argentic Help** or press **Command–?**. On iOS choose **Menu → Argentic Help**. Search Help by topic name or words in its contents.
 
@@ -11,7 +11,7 @@ The main concept is that each pixel represents a point in a mathematical plane. 
 Argentic works with one image at a time. Files saved with Argentic will contain their settings, so when re-opened you can continue to explore. It can also load and save settings without saving the image, these are in `.loo` files, and so are compatible with the original Sterling2 app.
 
 - The app draws a fractal automatically when its main view opens. On a fresh configuration, its starting parameters come from **Example 1** (`examples/example1.loo`). Selected saved-setting groups override that starting preset on later launches.
-- Click or tap the picture to zoom in. To zoom out instead, choose **Zoom Out** in the toolbar zoom-mode menu's **Zoom In/Out** section.
+- Zoom in or out by clicking or tapping the image, or by using the toolbar's small zoom buttons. Click zooming either centres the clicked point or keeps it in the same relative position, depending on **Image → Click Zoom Behaviour**; the toolbar buttons keep the current centre. To zoom in on a region, choose **Select Rectangle**, drag over the image, then choose **Zoom to Selection**. Rectangle zooming does not zoom out.
 - Choose a **Formula**, a **Render** method, and a **Colour** blend from the menus. Menu choices usually update the image immediately.
 - For more fine-grained control of all parameters open **Controls** (the sliders icon) to show the Colour, Fractal and Size panels.
 - For text-field edits in the Fractal panel, use its **Apply** button. To use a custom image size, in the Size panel, enter a width and height in **Custom Size** and choose **Apply**.
@@ -62,11 +62,13 @@ Both backends support the formula/render catalog, recolouring, anti-aliasing, pr
 
 CPU rendering is generally slower, but double precision allows deeper zooms before adjacent pixels become numerically indistinguishable. The backends can produce different results in chaotic or numerically sensitive regions; they are not guaranteed to produce identical pixels.
 
-The status bar warns when the selected backend's precision is inadequate. Rendering still proceeds after the warning. If a GPU image becomes blocky at a deep zoom, try CPU rendering. CPU double precision also has a finite limit. If memory allocation fails, reduce image size, anti-aliasing or iterations.
+The status bar warns when the selected backend's precision is inadequate. Rendering still proceeds after the warning. If a GPU image becomes blocky at a deep zoom, try CPU rendering (**Command–M**). CPU double precision also has a finite limit. If memory allocation fails, reduce image size, anti-aliasing or iterations.
 
 ## Bundled examples and the starting image
 
 Choose a preset from the **Examples** menu on macOS, or **Menu → Examples** on iOS. **Example 1** is the initial preset when there are no saved parameter overrides. The app renders each example from its .loo settings; it does not simply display the companion PNG.
+
+The examples are just meant as demonstrations of some of the varied types of images that can be generated. Where there are a nd b versions they are usually just different Colour selections for the same image, although some may be just zoomed in on a particular spot.
 
 Loading an example replaces the fractal settings and view, clears rectangle selection and Back history, and renders again. It **preserves the current Width, Height and anti-aliasing factor**, along with app preferences such as the CPU/Metal backend, display mode, click-zoom behaviour, small zoom step and inspector visibility. If parameter groups are selected in Saved Settings, the newly chosen example's values become the current values saved for those groups.
 
@@ -76,11 +78,10 @@ To add more bundled examples during development, put additional `.loo` files in 
 
 ## Startup sizing and screen space
 
-On a fresh configuration, the app waits briefly for canvas layout to settle before choosing output dimensions, using its available area and the display's Retina backing scale. Temporary startup layouts are ignored. It preserves the starting preset's complex-plane aspect ratio instead of stretching the fractal to match a differently shaped screen.
+On a fresh configuration, the app waits briefly for canvas layout to settle before choosing output dimensions, using its available area and the display's Retina backing scale. Temporary startup layouts are ignored.
 
-- The first render targets the pixels available to the picture, rather than a fixed 640 × 480 image.
-- Automatic startup sizing is capped at **4 megapixels** and **4096 pixels per axis** to keep first rendering reasonably responsive on large or high-density displays.
-- Automatic sizing uses a minimum **640-pixel long edge**, avoiding thumbnail-sized output from a compact or temporary viewport. Explicit and restored sizes are not raised to this minimum.
+- The first render uses the Size panel preset closest to the available canvas in physical pixels, comparing both width and height. It may be larger than the canvas, and large displays can select a preset above 4 megapixels.
+- Presets can have a different aspect ratio from the starting view; the existing complex-plane aspect fitting setting determines how the view is rendered.
 - **Anti-aliasing starts Off (1:1)**. Use the Size panel to increase it if desired.
 - Saved **Image Size and Anti-Aliasing** settings take precedence over these automatic defaults. Explicit dimensions already chosen before the first picture also take precedence.
 - Automatic sizing runs once for the initial picture, not whenever the window is resized or the device rotates. Further changes are display scaling/scrolling only unless you Apply a new output size.
@@ -112,8 +113,8 @@ Formula **0** is **Nova/Newton variation (sin/log/tan)**, not the classic Mandel
 - **Draw** (play icon) renders the current parameters. It is disabled while rendering.
 - **Abort** (stop icon) cancels the current render. It is enabled only while rendering; any bands already displayed remain visible.
 - **Back** (left chevron) restores the previous zoom coordinates exactly and renders them again. It steps through zoom history, rather than estimating an inverse zoom.
-- **Reset Coordinates** (home icon) returns to the standard full complex-plane view for the current Julia/non-Julia mode and enables aspect fitting. It clears zoom history; it does not reset the formula, colours or image size. To reload the exact starting example and its view, choose **Examples → Example 1** instead.
-
+- **Reset Coordinates** (home icon) returns to the standard full complex-plane view for the current Julia/non-Julia mode and enables aspect fitting. It clears zoom history; it does not reset the formula, colours or image size. To reload the exact starting example and its view, choose **Examples → Example 1** instead. **View → Reset Coordinates Centre (Non-Julia)** chooses (−0.5, 0), the default, or (0, 0) for non-Julia resets. The default covers the Mandelbrot set, which extends further left (−2) than right (0.25). Julia resets remain centred at (0, 0). The choice takes effect on the next reset and is remembered with **Zoom Controls** in Saved Settings.
+2
 Back is disabled while rendering or when there is no previous zoom. Click zooms, rectangle zooms and small zoom steps all enter the same Back history.
 
 ### Other toolbar controls
@@ -143,7 +144,7 @@ This preference applies to both click zoom-in and click zoom-out. Zoom requests 
 
 Use the toolbar's small zoom-out/in buttons, or **Image → Small Zoom In/Out**, for fine adjustments around the current centre. These actions work independently of the click-zoom behaviour and Rectangle mode.
 
-Choose **1%, 5% (default), 10%, or 25%** with the toolbar percentage picker or **Image → Small Zoom Step**.
+Choose **1%, 5% (default), 10%, 25%, or 50%** with the toolbar percentage picker or **Image → Small Zoom Step**.
 
 The percentage changes magnification: a 5% zoom-in multiplies magnification by 1.05 and divides the visible width and height by 1.05. Zoom-out uses the reciprocal factor, so opposite steps reverse one another's scale change. For an exact restoration of saved coordinates, use Back.
 
@@ -240,7 +241,7 @@ included because they are not user files chosen through the file exporters.
 - A PNG/JPEG exported by Argentic can restore parameters from its embedded metadata. You can zoom it immediately, or use Draw to reconstruct its field for recolouring.
 - A parameter file opened on its own is rendered immediately.
 - An image without settings can be viewed and exported, but cannot be zoomed as a fractal. Draw replaces it with a render of the current parameters.
-- The toolbar shows the name of an opened file or a preset chosen from the Examples menu when **Show Filename in Toolbar** is enabled. Filenames omit their extension, while the automatic startup Example 1 has no document name. A superscript asterisk indicates that its image settings or displayed render have changed since it was loaded.
+- The toolbar shows the name of an opened or saved file, or a preset chosen from the Examples menu, when **Show Filename in Toolbar** is enabled. Filenames omit their extension, while the automatic startup Example 1 has no document name. A superscript asterisk indicates that its image settings or displayed render have changed since it was loaded or last saved.
 
 When opening an image, settings take priority in this order:
 
@@ -288,7 +289,7 @@ Parameter-file exports describe the current controls, including any changes not 
 
 Choose **Dialogs → Saved Settings…**, or **Argentic → Settings…** on macOS. Select which groups should be restored on the next launch, then choose **Save**. Cancel leaves the selection unchanged. **Select All** and **Select None** are available.
 
-- **Zoom Controls**: click behaviour, zoom mode, click-zoom direction and small zoom step.
+- **Zoom Controls**: click behaviour, zoom mode, click-zoom direction, small zoom step and non-Julia reset centre.
 - **Rendering Backend**: CPU or Metal GPU.
 - **Fractal and Render**: formula, render method, iterations, Julia settings, transforms, coordinate flags, scale factor, trap radius and Lyapunov options.
 - **Colours**: Blend, RGB order, Render scale and channel controls.
@@ -299,7 +300,7 @@ Choose **Dialogs → Saved Settings…**, or **Argentic → Settings…** on mac
 - **Export Format**: the last chosen image export format.
 - **Full-Screen State** (macOS only): the main fractal window's native full-screen/windowed state. It is selected by default on first run; disable it to stop restoring the state on the next launch.
 
-On first run, Zoom Controls, Inspector, Image Display and Export Format are remembered by default, along with Full-Screen State on macOS. Existing saved group selections are preserved. Unchecked groups use built-in defaults at the next launch; unchecking a group does not change the current image or controls. Selected settings are checkpointed as they change and when the app closes or enters the background, including on iOS where an exit notification is not guaranteed.
+On first run, all available groups are selected by default. Existing saved group selections are preserved. Unchecked groups use built-in defaults at the next launch; unchecking a group does not change the current image or controls. Selected settings are checkpointed as they change and when the app closes or enters the background, including on iOS where an exit notification is not guaranteed.
 
 Images, Back history, rectangle selections and open export/import dialogs are not restored. The main view draws a new picture from the restored parameters. Save a picture or parameter file to keep a particular fractal independently of startup defaults.
 

@@ -89,6 +89,11 @@ struct ViewMenuContent: View {
                 Text(mode.title).tag(mode)
             }
         }
+        Picker("Reset Coordinates Centre (Non-Julia)", selection: $model.resetCenter) {
+            ForEach(ResetCenter.allCases) { center in
+                Text(center.title).tag(center)
+            }
+        }
         Toggle("Show Filename in Toolbar", isOn: $model.showLoadedDocumentName)
     }
 }

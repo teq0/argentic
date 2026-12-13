@@ -14,11 +14,7 @@ enum SavedSettingGroup: String, CaseIterable, Identifiable, Codable {
     }
 
     static var defaultSelectedGroups: Set<Self> {
-        #if os(macOS)
-        [.zoom, .inspector, .display, .export, .fullScreen]
-        #else
-        [.zoom, .inspector, .display, .export]
-        #endif
+        Set(availableGroups)
     }
 
     var id: String { rawValue }
@@ -39,7 +35,7 @@ enum SavedSettingGroup: String, CaseIterable, Identifiable, Codable {
 
     var detail: String {
         switch self {
-        case .zoom: return "Click behaviour, zoom mode, click-zoom direction and small zoom step."
+        case .zoom: return "Click behaviour, zoom mode, click-zoom direction, small zoom step and reset centre."
         case .inspector: return "Visibility and selected panel."
         case .display: return "Fit to Window or Actual Pixels (100%) display mode."
         case .export: return "Last image export format."
@@ -62,6 +58,7 @@ struct SavedAppSettings: Codable {
     var zoomOutOnClick = false
     var clickZoomBehavior = ClickZoomBehavior.defaultBehavior
     var smallZoomStep = SmallZoomStep.five
+    var resetCenter = ResetCenter.mandelbrot
     var showInspector = false
     var inspectorTab = InspectorTab.color
     var imageFormat = ImageFormat.png
@@ -70,7 +67,7 @@ struct SavedAppSettings: Codable {
     var imageDisplayMode = ImageDisplayMode.platformDefault
 
     private enum CodingKeys: String, CodingKey {
-        case parameters, customImageWidth, customImageHeight, zoomMode, zoomOutOnClick, clickZoomBehavior, smallZoomStep, showInspector, inspectorTab, imageFormat, renderingBackend, isFullScreen, imageDisplayMode
+        case parameters, customImageWidth, customImageHeight, zoomMode, zoomOutOnClick, clickZoomBehavior, smallZoomStep, resetCenter, showInspector, inspectorTab, imageFormat, renderingBackend, isFullScreen, imageDisplayMode
     }
 
     init(from decoder: Decoder) throws {
@@ -82,6 +79,7 @@ struct SavedAppSettings: Codable {
         zoomOutOnClick = try c.decodeIfPresent(Bool.self, forKey: .zoomOutOnClick) ?? false
         clickZoomBehavior = try c.decodeIfPresent(ClickZoomBehavior.self, forKey: .clickZoomBehavior) ?? .defaultBehavior
         smallZoomStep = try c.decodeIfPresent(SmallZoomStep.self, forKey: .smallZoomStep) ?? .five
+        resetCenter = try c.decodeIfPresent(ResetCenter.self, forKey: .resetCenter) ?? .mandelbrot
         showInspector = try c.decodeIfPresent(Bool.self, forKey: .showInspector) ?? false
         inspectorTab = try c.decodeIfPresent(InspectorTab.self, forKey: .inspectorTab) ?? .color
         imageFormat = try c.decodeIfPresent(ImageFormat.self, forKey: .imageFormat) ?? .png
@@ -137,6 +135,7 @@ struct SavedAppSettings: Codable {
             zoomOutOnClick = model.zoomOutOnClick
             clickZoomBehavior = model.clickZoomBehavior
             smallZoomStep = model.smallZoomStep
+            resetCenter = model.resetCenter
         }
         if groups.contains(.inspector) {
             showInspector = model.showInspector
@@ -160,6 +159,7 @@ struct SavedAppSettings: Codable {
             model.zoomOutOnClick = zoomOutOnClick
             model.clickZoomBehavior = clickZoomBehavior
             model.smallZoomStep = smallZoomStep
+            model.resetCenter = resetCenter
         }
         if groups.contains(.inspector) {
             model.showInspector = showInspector

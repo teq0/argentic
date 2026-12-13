@@ -88,7 +88,7 @@ final class SavedSettingsTests: XCTestCase {
             model.zoomMode = .rectangle
             model.zoomOutOnClick = true
             model.clickZoomBehavior = .centerClickedPoint
-            model.smallZoomStep = .ten
+            model.smallZoomStep = .fifty
             model.showInspector = true
             model.inspectorTab = .size
             model.imageFormat = .jpeg
@@ -106,7 +106,7 @@ final class SavedSettingsTests: XCTestCase {
             XCTAssertEqual(restored.zoomMode, .rectangle)
             XCTAssertTrue(restored.zoomOutOnClick)
             XCTAssertEqual(restored.clickZoomBehavior, .centerClickedPoint)
-            XCTAssertEqual(restored.smallZoomStep, .ten)
+            XCTAssertEqual(restored.smallZoomStep, .fifty)
             XCTAssertTrue(restored.showInspector)
             XCTAssertEqual(restored.inspectorTab, .size)
             XCTAssertEqual(restored.imageFormat, .jpeg)
@@ -178,6 +178,34 @@ final class SavedSettingsTests: XCTestCase {
     }
 
     @MainActor
+    func testResetCenterIsRememberedOnlyWithZoomControls() throws {
+        try withDefaults { defaults in
+            let model = FractalModel(defaults: defaults)
+            XCTAssertEqual(model.resetCenter, .mandelbrot)
+            model.savedSettingGroups = [.zoom]
+            model.resetCenter = .origin
+            XCTAssertEqual(FractalModel(defaults: defaults).resetCenter, .origin)
+            model.savedSettingGroups = []
+            XCTAssertEqual(model.resetCenter, .origin)
+            XCTAssertEqual(FractalModel(defaults: defaults).resetCenter, .mandelbrot)
+        }
+    }
+
+    @MainActor
+    func testOlderZoomSettingsWithoutResetCenterUseMandelbrotDefault() throws {
+        try withDefaults { defaults in
+            let model = FractalModel(defaults: defaults)
+            model.savedSettingGroups = [.zoom]
+            model.resetCenter = .origin
+            let data = try XCTUnwrap(defaults.data(forKey: "savedAppSettings"))
+            var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            object.removeValue(forKey: "resetCenter")
+            defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "savedAppSettings")
+            XCTAssertEqual(FractalModel(defaults: defaults).resetCenter, .mandelbrot)
+        }
+    }
+
+    @MainActor
     func testDefaultPolicyAndLegacyZoomMigration() throws {
         try withDefaults { defaults in
             defaults.set("keepPosition", forKey: "clickZoomBehavior")
@@ -196,7 +224,7 @@ final class SavedSettingsTests: XCTestCase {
             let restored = FractalModel(defaults: defaults)
             XCTAssertEqual(restored.clickZoomBehavior, .keepPosition)
             XCTAssertEqual(restored.smallZoomStep, .one)
-            XCTAssertEqual(restored.parameters, ExampleCatalog.startupParameters)
+            XCTAssertEqual(restored.parameters, customParameters)
         }
     }
 
@@ -215,10 +243,12 @@ final class SavedSettingsTests: XCTestCase {
     }
 
     @MainActor
-    func testFirstRunDefaultsRememberInspectorDisplayAndExport() throws {
+    func testFirstRunDefaultsRememberAllAvailableGroups() throws {
         try withDefaults { defaults in
             let model = FractalModel(defaults: defaults)
-            XCTAssertEqual(model.savedSettingGroups, SavedSettingGroup.defaultSelectedGroups)
+            XCTAssertEqual(model.savedSettingGroups, Set(SavedSettingGroup.availableGroups))
+            model.parameters = customParameters
+            model.renderingBackend = .cpu
             model.showInspector = true
             model.inspectorTab = .fractal
             model.imageDisplayMode = ImageDisplayMode.platformDefault == .fitToWindow ? .actualPixels : .fitToWindow
@@ -226,6 +256,8 @@ final class SavedSettingsTests: XCTestCase {
 
             let restored = FractalModel(defaults: defaults)
             XCTAssertEqual(restored.savedSettingGroups, model.savedSettingGroups)
+            XCTAssertEqual(restored.parameters, customParameters)
+            XCTAssertEqual(restored.renderingBackend, .cpu)
             XCTAssertTrue(restored.showInspector)
             XCTAssertEqual(restored.inspectorTab, .fractal)
             XCTAssertEqual(restored.imageDisplayMode, model.imageDisplayMode)

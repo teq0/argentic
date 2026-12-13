@@ -30,7 +30,7 @@ The **Examples** menu (**Menu → Examples** on iOS) renders the presets bundled
 
 Add more `.loo` files to `examples/` and rebuild to include them automatically. Optional same-name `.png` files are reference images only and do not determine output dimensions. Menu names come from filenames and are naturally sorted. Loading an example resets the fractal parameters and zoom history while keeping output-quality settings and app preferences such as CPU/GPU rendering.
 
-Without saved image-size settings, the first render is sized for the actual canvas and display backing scale, preserving the preset's aspect ratio, with anti-aliasing Off and a conservative 4-megapixel/4096-per-axis startup limit. A fresh macOS window uses approximately 90% of the usable screen area; iOS leaves window sizing to the system and accounts for the actual available canvas, including multitasking. Resizing later does not automatically re-render. Saved **Image Size and Anti-Aliasing** settings always take precedence; disable that save group and relaunch to try adaptive sizing.
+Without saved image-size settings, the first render uses the Size panel preset closest to the actual canvas in physical pixels, with anti-aliasing Off. The preset may exceed the canvas or 4 megapixels. A fresh macOS window uses approximately 90% of the usable screen area; iOS leaves window sizing to the system and accounts for the actual available canvas, including multitasking. Resizing later does not automatically re-render. Saved **Image Size and Anti-Aliasing** settings always take precedence; disable that save group and relaunch to try adaptive sizing.
 
 To clear all saved defaults for the macOS developer build, **quit all Argentic instances first**, then run:
 
@@ -58,11 +58,11 @@ Choose **Zoom In** or **Zoom Out** in the toolbar zoom-mode menu's **Zoom In/Out
 
 The **Image → Click Zoom Behaviour** setting chooses whether click zooming centres the clicked point in the next image (the default) or keeps it in place. It applies to both zooming in and out. Previously saved choices are respected.
 
-For finer adjustments, use the toolbar's small zoom-out/in buttons and percentage picker, or **Image → Small Zoom In/Out**. Steps of **1%, 5% (default), 10%, and 25%** adjust magnification around the current centre. Zooming out uses the reciprocal of the zoom-in factor, so opposite steps undo one another's scale change. Each step is also recorded in Back history. The step size is remembered with **Zoom Controls** in Saved Settings.
+For finer adjustments, use the toolbar's small zoom-out/in buttons and percentage picker, or **Image → Small Zoom In/Out**. Steps of **1%, 5% (default), 10%, 25%, and 50%** adjust magnification around the current centre. Zooming out uses the reciprocal of the zoom-in factor, so opposite steps undo one another's scale change. Each step is also recorded in Back history. The step size is remembered with **Zoom Controls** in Saved Settings.
 
 ## Remembering app settings
 
-Open **Dialogs → Saved Settings…** (or **Argentic → Settings…**, ⌘, on macOS) to choose which groups to restore on the next launch: zoom controls, rendering backend, fractal/render, colours, image size/anti-aliasing, view coordinates, inspector, image display, export format, and full-screen state (macOS). On first run, zoom controls, inspector, image display and export format are remembered by default, along with full-screen state on macOS; existing saved group selections are preserved. Unchecked groups use built-in defaults next time; unchecking a group does not change the current session.
+Open **Dialogs → Saved Settings…** (or **Argentic → Settings…**, ⌘, on macOS) to choose which groups to restore on the next launch: zoom controls, rendering backend, fractal/render, colours, image size/anti-aliasing, view coordinates, inspector, image display, export format, and full-screen state (macOS). On first run, all available groups are remembered by default; existing saved group selections are preserved. Unchecked groups use built-in defaults next time; unchecking a group does not change the current session.
 
 Selected settings are saved as they change and when the app closes or enters the background. Images and Back history are not restored; the app renders the restored parameters on launch. Save a PNG/JPEG with embedded settings or a parameter file to keep a particular fractal independently of app defaults.
 
