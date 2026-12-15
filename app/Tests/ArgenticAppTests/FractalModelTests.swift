@@ -4,6 +4,15 @@ import ImageIO
 @testable import Argentic
 
 final class FractalModelTests: XCTestCase {
+    private struct SeededRandomGenerator: RandomNumberGenerator {
+        var state: UInt64 = 123456789
+
+        mutating func next() -> UInt64 {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            return state
+        }
+    }
+
     @MainActor
     private func renderedModel() async throws -> FractalModel {
         let model = FractalModel(defaults: nil)
@@ -60,6 +69,89 @@ final class FractalModelTests: XCTestCase {
         XCTAssertEqual(model.parameters.height, 480)
         XCTAssertEqual(model.customImageWidth, 137)
         XCTAssertEqual(model.customImageHeight, 91)
+    }
+
+    @MainActor
+    func testRandomiseRendersCompatibleSettingsAndPreservesOutputChoices() async throws {
+        let model = try await renderedModel()
+        model.renderingBackend = .cpu
+        model.parameters.antiAlias = 2
+        model.zoom(atImagePoint: CGPoint(x: 9, y: 7), factor: 2)
+        try await waitForRender(model)
+        XCTAssertTrue(model.canGoBack)
+        let original = model.parameters
+        var generator = SeededRandomGenerator()
+        var formulas = Set<Int>()
+        var renders = Set<Int>()
+        var blends = Set<Int>()
+        var centres = Set<Double>()
+
+        for _ in 0..<20 {
+            model.selection = CGRect(x: 1, y: 2, width: 3, height: 4)
+            model.randomize(using: &generator)
+            XCTAssertTrue(model.isRendering)
+            XCTAssertNil(model.selection)
+            try await waitForRender(model)
+            let p = model.parameters
+            XCTAssertTrue(FractalImage.isFormulaAvailable(p.formula))
+            XCTAssertTrue(FractalImage.userRenders.contains(p.render))
+            XCTAssertEqual(p.formula >= 100, p.render >= 30)
+            XCTAssertTrue((1...26).contains(p.blend))
+            XCTAssertTrue((1...6).contains(p.rgbOrder))
+            XCTAssertTrue((0.25...4.0).contains(p.viewport.width))
+            XCTAssertTrue((-2.0...2.0).contains((p.viewport.xMin + p.viewport.xMax) / 2))
+            XCTAssertTrue((-2.0...2.0).contains((p.viewport.yMin + p.viewport.yMax) / 2))
+            XCTAssertEqual(p.viewport.height / p.viewport.width, 0.75, accuracy: 1e-12)
+            XCTAssertEqual(p.width, original.width)
+            XCTAssertEqual(p.height, original.height)
+            XCTAssertEqual(p.antiAlias, original.antiAlias)
+            XCTAssertEqual(p.maxIterations, original.maxIterations)
+            XCTAssertEqual(p.juliaMode, original.juliaMode)
+            XCTAssertEqual(model.renderingBackend, .cpu)
+            XCTAssertFalse(model.canGoBack)
+            XCTAssertNotNil(model.image)
+            formulas.insert(p.formula)
+            renders.insert(p.render)
+            blends.insert(p.blend)
+            centres.insert((p.viewport.xMin + p.viewport.xMax) / 2)
+        }
+        XCTAssertGreaterThan(formulas.count, 1)
+        XCTAssertTrue(formulas.contains { $0 >= 100 })
+        XCTAssertTrue(formulas.contains { $0 < 100 })
+        XCTAssertGreaterThan(renders.count, 1)
+        XCTAssertGreaterThan(blends.count, 1)
+        XCTAssertGreaterThan(centres.count, 1)
+    }
+
+    @MainActor
+    func testRandomiseAndResetMatchesSeparateCommands() async throws {
+        for juliaMode in [false, true] {
+            for center in [ResetCenter.mandelbrot, .origin] {
+                let combined = FractalModel(defaults: nil)
+                let separate = FractalModel(defaults: nil)
+                for model in [combined, separate] {
+                    model.renderingBackend = .cpu
+                    model.parameters.width = 32
+                    model.parameters.height = 24
+                    model.parameters.maxIterations = 4
+                    model.parameters.juliaMode = juliaMode
+                    model.parameters.fitAspect = false
+                    model.resetCenter = center
+                }
+                var combinedGenerator = SeededRandomGenerator()
+                var separateGenerator = SeededRandomGenerator()
+                combined.randomize(resetView: true, using: &combinedGenerator)
+                separate.randomize(using: &separateGenerator)
+                try await waitForRender(separate)
+                separate.resetCoordinates()
+                try await waitForRender(combined)
+                try await waitForRender(separate)
+                XCTAssertEqual(combined.parameters, separate.parameters)
+                XCTAssertTrue(combined.parameters.fitAspect)
+                XCTAssertEqual(combined.parameters.viewport, juliaMode ? ResetCenter.origin.viewport : center.viewport)
+                XCTAssertFalse(combined.canGoBack)
+            }
+        }
     }
 
     @MainActor
@@ -498,6 +590,7 @@ final class FractalModelTests: XCTestCase {
         XCTAssertFalse(reopened.pictureHasParameters)
         XCTAssertFalse(reopened.canZoom)
         reopened.smallZoom(inward: true)
+        reopened.panHorizontally(right: true)
         XCTAssertFalse(reopened.canGoBack)
         let png = try XCTUnwrap(reopened.imageData(as: .png))
         let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
@@ -562,6 +655,59 @@ final class FractalModelTests: XCTestCase {
         XCTAssertFalse(model.canZoom)
         model.smallZoom(inward: true)
         model.smallZoom(inward: false)
+        model.isRendering = false
+        XCTAssertEqual(model.parameters.viewport, original)
+        XCTAssertFalse(model.canGoBack)
+    }
+
+    @MainActor
+    func testHorizontalPanUsesVisibleWidthAndBackHistory() async throws {
+        for step in SmallZoomStep.allCases {
+            let model = try await renderedModel()
+            model.parameters.viewport = Viewport(xMin: -2, xMax: 2, yMin: -2, yMax: 2)
+            model.parameters.fitAspect = true
+            model.draw()
+            try await waitForRender(model)
+            model.smallZoomStep = step
+            model.selection = CGRect(x: 3, y: 4, width: 12, height: 10)
+            let original = model.parameters.viewport
+            let visible = model.renderedViewport
+            let distance = visible.width * Double(step.rawValue) / 100
+
+            model.panHorizontally(right: false)
+            try await waitForRender(model)
+            let left = model.renderedViewport
+            XCTAssertEqual(left.xMin, visible.xMin - distance, accuracy: 1e-12)
+            XCTAssertEqual(left.xMax, visible.xMax - distance, accuracy: 1e-12)
+            XCTAssertEqual(left.yMin, visible.yMin, accuracy: 1e-12)
+            XCTAssertEqual(left.yMax, visible.yMax, accuracy: 1e-12)
+            XCTAssertNil(model.selection)
+
+            model.panHorizontally(right: true)
+            try await waitForRender(model)
+            XCTAssertEqual(model.renderedViewport.xMin, visible.xMin, accuracy: 1e-12)
+            XCTAssertEqual(model.renderedViewport.xMax, visible.xMax, accuracy: 1e-12)
+            model.goBack()
+            try await waitForRender(model)
+            XCTAssertEqual(model.renderedViewport.xMin, left.xMin, accuracy: 1e-12)
+            model.goBack()
+            try await waitForRender(model)
+            XCTAssertEqual(model.parameters.viewport, original)
+            XCTAssertFalse(model.canGoBack)
+        }
+    }
+
+    @MainActor
+    func testHorizontalPanDoesNothingWithoutAnImageOrWhileRendering() async throws {
+        let empty = FractalModel(defaults: nil)
+        empty.panHorizontally(right: true)
+        XCTAssertFalse(empty.canGoBack)
+
+        let model = try await renderedModel()
+        let original = model.parameters.viewport
+        model.isRendering = true
+        model.panHorizontally(right: false)
+        model.panHorizontally(right: true)
         model.isRendering = false
         XCTAssertEqual(model.parameters.viewport, original)
         XCTAssertFalse(model.canGoBack)

@@ -8,15 +8,15 @@ This guide is also bundled with the app as offline Help. On macOS choose **Help 
 
 The main concept is that each pixel represents a point in a mathematical plane. The selected Formula repeatedly applies an equation to generate a sequence of values, called an orbit, until a stopping condition or the iteration limit is reached. The Render method extracts information from that orbit, for example how many iterations it took to escape, and the Colour settings turn those results into a pixel colour. Zoom in and out using picture clicks or the toolbar buttons to explore finer details. Try an example from the Examples menu, then change Render or Colour to see how the same formula can produce different images. Also try the different RGB options to switch the primary colours around.
 
-Argentic works with one image at a time. Files saved with Argentic will contain their settings, so when re-opened you can continue to explore. It can also load and save settings without saving the image, these are in `.loo` files, and so are compatible with the original Sterling2 app.
+Argentic works with one image at a time. Save a rendered fractal as PNG or JPEG to include its settings, so you can reopen it and continue exploring. You can also save settings separately as an Argentic JSON file or a Sterling `.loo` file. Sterling compatibility is best effort, and `.loo` files do not preserve every Argentic setting.
 
 - The app draws a fractal automatically when its main view opens. On a fresh configuration, its starting parameters come from **Example 1** (`examples/example1.loo`). Selected saved-setting groups override that starting preset on later launches.
-- Zoom in or out by clicking or tapping the image, or by using the toolbar's small zoom buttons. Click zooming either centres the clicked point or keeps it in the same relative position, depending on **Image → Click Zoom Behaviour**; the toolbar buttons keep the current centre. To zoom in on a region, choose **Select Rectangle**, drag over the image, then choose **Zoom to Selection**. Rectangle zooming does not zoom out.
-- Choose a **Formula**, a **Render** method, and a **Colour** blend from the menus. Menu choices usually update the image immediately.
-- For more fine-grained control of all parameters open **Controls** (the sliders icon) to show the Colour, Fractal and Size panels.
+- Zoom in or out by clicking or tapping the image, or use the toolbar's small zoom buttons. **Command–Up Arrow** zooms out and **Command–Down Arrow** zooms in by the selected small step; **Command–Left Arrow** and **Command–Right Arrow** move the fractal view sideways. Click zooming either centres the clicked point or keeps it in the same relative position, depending on **Image → Click Zoom Behaviour**; the small zoom buttons keep the current centre. To zoom in on a region, choose **Select Rectangle**, drag over the image, then choose **Zoom to Selection**. Rectangle zooming does not zoom out.
+- Choose a **Formula**, a **Render** method, and a **Colour** blend from the menus. Menu choices usually update the image immediately. To explore random combinations, choose **Image → Randomise** (**Command–R**) or **Image → Randomise and Reset Coordinates** (**Shift–Command–R**). These may not immediately produce an interesting image, but try zooming in or out, it might just have chosen a centre co-ordinate that isn't in an interesting part of the fractal.
+- For more fine-grained control, open **Controls** (the sliders icon) to show the Colour, Fractal and Size panels.
 - For text-field edits in the Fractal panel, use its **Apply** button. To use a custom image size, in the Size panel, enter a width and height in **Custom Size** and choose **Apply**.
 - Save as PNG to keep a lossless picture with embedded fractal settings, then open that picture to continue exploring.
-- You can control what settings are saved and restored between sessions, enable all if you want the app to reopen exactly where you left off.
+- Choose which settings to restore between sessions in **Saved Settings**. All available groups are selected on a fresh install; the app renders a new image on launch, but does not restore the picture or zoom history.
 
 On macOS use the menu bar. On iOS the toolbar's **Menu** contains File, Edit, View, Examples, Image, Formula, Render, Colour, Dialogs and Help actions. Some toolbar controls may move into the system's overflow menu when space is limited.
 
@@ -26,7 +26,6 @@ Choose **View → Image Display** on macOS, or **Menu → View → Image Display
 
 - **Actual Pixels (100%)** is the macOS default. Each image pixel occupies one physical display pixel, including on Retina screens. Small images are not enlarged to fill the window; oversized images can be scrolled horizontally and vertically.
 - **Fit to Window** is the iOS default. The whole image is scaled to the available area while preserving its aspect ratio. This can enlarge a low-resolution image and make it look soft; it does not create additional image detail.
-- **Resize image to display window** changes the dimensions of the image to the largest size that will fit in the current display area while keeping the existing aspect ratio. Use this if you want a 1-to-1 point-to-pixel rendering using the available screen area. Note that using **Actual Pixels (100%)** also gives 1-to-1 points-to-pixels, and that the Resize option will likely give an image size that is not a "standard" size e.g. 1600x1200 etc.
 
 The status bar shows output dimensions and display magnification. **Fit · 200%**, for example, means the existing pixels are being enlarged twofold for viewing, not that the image has been rendered at twice its resolution. For more actual detail, increase Width/Height in the Size panel and Apply.
 
@@ -51,7 +50,7 @@ changes how the existing pixels are displayed.
 
 ## CPU and Metal GPU rendering
 
-Most modern Apple devices have in-built GPUs which can greatly speed up the computations for rendering the formulae. Apple provide a standard library called Metal Shader Language (aka "Metal") for using a device's GPUs.
+Most modern Apple devices have a GPU that can greatly speed up fractal rendering. Argentic uses Apple's Metal technology to run these calculations on the GPU.
 
 **Image → Use Metal GPU Rendering** (**Command–M**) selects the rendering backend and renders the current fractal again:
 
@@ -68,13 +67,11 @@ The status bar warns when the selected backend's precision is inadequate. Render
 
 Choose a preset from the **Examples** menu on macOS, or **Menu → Examples** on iOS. **Example 1** is the initial preset when there are no saved parameter overrides. The app renders each example from its .loo settings; it does not simply display the companion PNG.
 
-The examples are just meant as demonstrations of some of the varied types of images that can be generated. Where there are a nd b versions they are usually just different Colour selections for the same image, although some may be just zoomed in on a particular spot.
+The examples demonstrate some of the varied images Argentic can generate. Where there are “a” and “b” versions, they usually use different Colour selections for the same image, though some show a closer view.
 
 Loading an example replaces the fractal settings and view, clears rectangle selection and Back history, and renders again. It **preserves the current Width, Height and anti-aliasing factor**, along with app preferences such as the CPU/Metal backend, display mode, click-zoom behaviour, small zoom step and inspector visibility. If parameter groups are selected in Saved Settings, the newly chosen example's values become the current values saved for those groups.
 
 The .loo file is authoritative for the fractal settings, but does not store image size. Bundled companion PNGs, when present, are reference images and do not override your chosen output settings. Examples no longer reset the image to 640 × 480. As with other renders, CPU/GPU precision and sampling can affect the exact pixels.
-
-To add more bundled examples during development, put additional `.loo` files in the repository's `examples/` directory and rebuild the app. Optional same-name `.png` images may be kept as references. The menu discovers .loo files automatically, sorts their names naturally, and turns filenames such as `spiral_study.loo` into **Spiral Study**. No menu-code changes are needed. New files appear after rebuilding and relaunching; the app does not monitor the source directory at runtime. Keep `example1.loo` as the built-in startup preset.
 
 ## Startup sizing and screen space
 
@@ -114,8 +111,8 @@ Formula **0** is **Nova/Newton variation (sin/log/tan)**, not the classic Mandel
 - **Abort** (stop icon) cancels the current render. It is enabled only while rendering; any bands already displayed remain visible.
 - **Back** (left chevron) restores the previous zoom coordinates exactly and renders them again. It steps through zoom history, rather than estimating an inverse zoom.
 - **Reset Coordinates** (home icon) returns to the standard full complex-plane view for the current Julia/non-Julia mode and enables aspect fitting. It clears zoom history; it does not reset the formula, colours or image size. To reload the exact starting example and its view, choose **Examples → Example 1** instead. **View → Reset Coordinates Centre (Non-Julia)** chooses (−0.5, 0), the default, or (0, 0) for non-Julia resets. The default covers the Mandelbrot set, which extends further left (−2) than right (0.25). Julia resets remain centred at (0, 0). The choice takes effect on the next reset and is remembered with **Zoom Controls** in Saved Settings.
-2
-Back is disabled while rendering or when there is no previous zoom. Click zooms, rectangle zooms and small zoom steps all enter the same Back history.
+
+Back is disabled while rendering or when there is no previous zoom. Click zooms, rectangle zooms, small zoom steps and sideways pans all enter the same Back history.
 
 ### Other toolbar controls
 
@@ -142,17 +139,19 @@ This preference applies to both click zoom-in and click zoom-out. Zoom requests 
 
 ## Small zoom steps
 
-Use the toolbar's small zoom-out/in buttons, or **Image → Small Zoom In/Out**, for fine adjustments around the current centre. These actions work independently of the click-zoom behaviour and Rectangle mode.
+Use the toolbar's small zoom buttons or **Image → Small Zoom In/Out** for adjustments around the current centre. Alternatively, press **Command–Up Arrow** to zoom out or **Command–Down Arrow** to zoom in. These actions work independently of the click-zoom behaviour and Rectangle mode.
 
 Choose **1%, 5% (default), 10%, 25%, or 50%** with the toolbar percentage picker or **Image → Small Zoom Step**.
 
 The percentage changes magnification: a 5% zoom-in multiplies magnification by 1.05 and divides the visible width and height by 1.05. Zoom-out uses the reciprocal factor, so opposite steps reverse one another's scale change. For an exact restoration of saved coordinates, use Back.
 
-Small zooms require a rendered image or a picture with known parameters. They are disabled while rendering. The chosen step can be remembered with **Zoom Controls** in Saved Settings.
+Small zooms and pans require a rendered image or a picture with known parameters. They are disabled while rendering. The chosen step can be remembered with **Zoom Controls** in Saved Settings.
+
+Press **Command–Left Arrow** or **Command–Right Arrow**, or choose **Image → Pan Left/Right**, to move the fractal view sideways and render it again. Each step moves by the selected percentage of the visible width. This is different from scrolling an oversized image, which only moves the displayed picture.
 
 ## Rectangle zooming and Back history
 
-Choose **Rectangle** in the zoom-mode picker, then drag over the picture to select an area. Choose **Zoom to Selection**, or double-click/double-tap inside the selection, to render that region. Aspect fitting can expand one axis to keep pixels square.
+Choose **Select Rectangle** in the zoom-mode picker, then drag over the picture to select an area. Choose **Zoom to Selection**, or double-click/double-tap inside the selection, to render that region. Aspect fitting can expand one axis to keep pixels square.
 
 Choose **Image → Clear Rectangle** to discard the selection without zooming. Drawing also clears the selection.
 
@@ -161,6 +160,10 @@ Back restores saved zoom coordinates and aspect-fitting state without undoing cu
 History is cleared when you reset coordinates, change Julia mode through the menu/toolbar, or successfully open a picture or parameter file. History and rectangle selections are not restored after quitting the app.
 
 ## Formulas, render methods and transforms
+
+Choose **Image → Randomise** (**Command–R**) to explore a random formula, compatible render, colour blend and RGB order, and a random view centre and scale. The result is rendered immediately; some combinations may produce blank or uninteresting images. Image size, anti-aliasing, rendering backend and other controls are retained. Randomising clears Back history and the current rectangle selection, so save the current image or settings first if you want to keep them.
+
+Choose **Image → Randomise and Reset Coordinates** (**Shift–Command–R**) to randomise the same settings but use the Reset Coordinates view instead of a random view.
 
 ### Formula
 
@@ -308,10 +311,6 @@ Images, Back history, rectangle selections and open export/import dialogs are no
 
 To stop restoring selected settings without deleting preferences, choose **Select None** in Saved Settings and **Save**, then quit and relaunch. The app will use the Example 1 startup parameters and default app controls. This retains the choice not to save any groups; it is not a complete first-run reset.
 
-For a complete reset of the macOS developer build, quit **all** Argentic instances before running `mise run reset-defaults`, then relaunch. The task launches a reset mode of the app so the sandboxed process can remove its own `com.teq0.argentic` preference domain, including the save-group selection, saved settings and window preferences. It also removes any legacy preference file outside the container. It does not delete exported pictures, parameter files or the bundled examples. Do not run the task while an instance is still running, as it can write its preferences back.
-
-Sandboxed builds store their active preferences in `~/Library/Containers/com.teq0.argentic/Data/Library/Preferences/com.teq0.argentic.plist`.
-
 ## Full screen and keyboard shortcuts
 
 ### Native full-screen controls
@@ -323,7 +322,7 @@ On macOS, use the default **View → Enter/Exit Full Screen** command or the gre
 - Open **Dialogs → Saved Settings…** or **Argentic → Settings…**.
 - Enable **Full-Screen State** (selected by default on first run), then choose **Save**.
 - Enter or exit full screen using either native control. When you quit, Argentic captures the main fractal window's state before macOS tears down its full-screen presentation.
-- On the next launch, the app restores that state after the main window is visible, key and has had a short settling period. Full screen may therefore appear after the window first opens, rather than immediately. If macOS ignores the initial request, the app retries up to three times. The saved preference is retained while restoration is pending or unsuccessful; the initial windowed frame does not count as choosing windowed mode.
+- On the next launch, the app restores that state after the main window opens, so full screen may take a moment to appear.
 
 If Full-Screen State is unchecked, the next launch starts windowed, even if you quit from full screen. Unchecking it does not take the current window out of full screen. This preference concerns the main fractal window, not the separate Help window, and does not restore the previous image or Back history.
 
@@ -334,8 +333,13 @@ The app's keyboard shortcuts include:
 - **Command–O**: Open Picture or Parameters.
 - **Command–C**: Copy Image.
 - **Command–D**: Draw.
+- **Command–R**: Randomise.
+- **Shift–Command–R**: Randomise and reset coordinates.
 - **Command–M**: Toggle Metal GPU rendering on/off. On macOS this replaces the usual Minimize shortcut; Minimize remains available in the Window menu.
 - **Command–[**: Back.
+- **Command–Up Arrow**: Small zoom out.
+- **Command–Down Arrow**: Small zoom in.
+- **Command–Left/Right Arrow**: Pan the fractal view left/right.
 - **Command–0**: Reset Coordinates.
 - **Command–Return**: Apply Fractal panel edits when that panel is available.
 - **Command–Comma**: Saved Settings on macOS.

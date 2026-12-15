@@ -110,12 +110,12 @@ struct ContentView: View {
             ControlGroup {
                 Button { model.smallZoom(inward: false) } label: { Label("Small Zoom Out", systemImage: "minus.magnifyingglass") }
                     .disabled(!model.canZoom)
-                    .help("Small Zoom Out — zoom out one \(model.smallZoomStep.rawValue)% magnification step around the current centre")
+                    .help("Small Zoom Out — zoom out one \(model.smallZoomStep.rawValue)% magnification step around the current centre (⌘↑)")
                 SmallZoomStepPicker(model: model).labelsHidden()
-                    .help("Small Zoom Step — choose the percentage used by the adjacent zoom buttons")
+                    .help("Small Zoom Step — choose the percentage used by the zoom buttons and sideways panning")
                 Button { model.smallZoom(inward: true) } label: { Label("Small Zoom In", systemImage: "plus.magnifyingglass") }
                     .disabled(!model.canZoom)
-                    .help("Small Zoom In — zoom in one \(model.smallZoomStep.rawValue)% magnification step around the current centre")
+                    .help("Small Zoom In — zoom in one \(model.smallZoomStep.rawValue)% magnification step around the current centre (⌘↓)")
             }
             .labelStyle(.iconOnly)
 

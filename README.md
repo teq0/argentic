@@ -28,7 +28,7 @@ BMP exports contain pixels only. For Sterling2 compatibility, use **Save Sterlin
 
 The **Examples** menu (**Menu → Examples** on iOS) renders the presets bundled from [`examples/`](examples/). A fresh configuration starts from `examples/example1.loo`. Loading an example preserves the current image width, height and anti-aliasing factor instead of resetting them. Saved-setting groups override the corresponding startup values when present.
 
-Add more `.loo` files to `examples/` and rebuild to include them automatically. Optional same-name `.png` files are reference images only and do not determine output dimensions. Menu names come from filenames and are naturally sorted. Loading an example resets the fractal parameters and zoom history while keeping output-quality settings and app preferences such as CPU/GPU rendering.
+Add more `.loo` files to `examples/` and rebuild and relaunch to include them automatically; the app does not monitor the directory at runtime. Optional same-name `.png` files are reference images only and do not determine output dimensions. Menu names come from filenames and are naturally sorted; for example, `spiral_study.loo` becomes **Spiral Study**. Keep `example1.loo` as the built-in startup preset. Loading an example resets the fractal parameters and zoom history while keeping output-quality settings and app preferences such as CPU/GPU rendering.
 
 Without saved image-size settings, the first render uses the Size panel preset closest to the actual canvas in physical pixels, with anti-aliasing Off. The preset may exceed the canvas or 4 megapixels. A fresh macOS window uses approximately 90% of the usable screen area; iOS leaves window sizing to the system and accounts for the actual available canvas, including multitasking. Resizing later does not automatically re-render. Saved **Image Size and Anti-Aliasing** settings always take precedence; disable that save group and relaunch to try adaptive sizing.
 
@@ -38,7 +38,7 @@ To clear all saved defaults for the macOS developer build, **quit all Argentic i
 mise run reset-defaults
 ```
 
-Relaunch to use the new startup preset without saved overrides. This deletes Argentic's preferences, not exported images or parameter files. For sandboxed-build storage and a non-destructive alternative, see **Clearing saved defaults** in [FEATURES.md](FEATURES.md) or in-app Help.
+Relaunch to use the new startup preset without saved overrides. The task runs the sandboxed app in reset mode to remove its preference domain and any legacy preference file outside the container. This deletes Argentic's preferences, not exported images or parameter files. Sandboxed preferences are stored at `~/Library/Containers/com.teq0.argentic/Data/Library/Preferences/com.teq0.argentic.plist`. For a non-destructive alternative, see **Clearing saved defaults** in [FEATURES.md](FEATURES.md) or in-app Help.
 
 ## Classic Mandelbrot
 

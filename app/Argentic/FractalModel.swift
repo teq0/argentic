@@ -445,6 +445,44 @@ final class FractalModel {
 
     // MARK: Menu actions
 
+    func randomize(resetView: Bool = false) {
+        var generator = SystemRandomNumberGenerator()
+        randomize(resetView: resetView, using: &generator)
+    }
+
+    func randomize(resetView: Bool = false, using generator: inout some RandomNumberGenerator) {
+        let formulas = Catalog.formulas.map(\.id) + Catalog.lyapunovMaps.map { 100 + $0.id }
+        guard let formula = formulas.filter(FractalImage.isFormulaAvailable).randomElement(using: &generator) else {
+            message = "No formulas are available to randomise."
+            return
+        }
+        let renderRange = formula >= 100 ? 30...32 : 1...29
+        guard let render = Catalog.renders.map(\.id).filter({ renderRange.contains($0) && FractalImage.userRenders.contains($0) }).randomElement(using: &generator),
+              let blend = Catalog.blendGroups.flatMap({ Array($0.range) }).randomElement(using: &generator),
+              let rgbOrder = (1...Catalog.rgbOrders.count).randomElement(using: &generator) else {
+            message = "No compatible render or colour options are available to randomise."
+            return
+        }
+        let x = Double.random(in: -2...2, using: &generator)
+        let y = Double.random(in: -2...2, using: &generator)
+        let width = pow(2, Double.random(in: -2...2, using: &generator))
+        let height = width * 0.75
+        var p = parameters
+        p.formula = formula
+        p.render = render
+        p.blend = blend
+        p.rgbOrder = rgbOrder
+        p.viewport = Viewport(xMin: x - width / 2, xMax: x + width / 2,
+                              yMin: y - height / 2, yMax: y + height / 2)
+        if resetView {
+            p.fitAspect = true
+            p.viewport = resetViewport(juliaMode: p.juliaMode)
+        }
+        zoomHistory.removeAll()
+        parameters = p
+        draw()
+    }
+
     func chooseExample(_ example: BundledExample) {
         do {
             var p = try example.parameters()
@@ -568,10 +606,12 @@ final class FractalModel {
     func resetCoordinates() {
         zoomHistory.removeAll()
         parameters.fitAspect = true
-        parameters.viewport = parameters.juliaMode
-            ? Viewport(xMin: -2, xMax: 2, yMin: -1.5, yMax: 1.5)
-            : resetCenter.viewport
+        parameters.viewport = resetViewport(juliaMode: parameters.juliaMode)
         draw()
+    }
+
+    private func resetViewport(juliaMode: Bool) -> Viewport {
+        juliaMode ? ResetCenter.origin.viewport : resetCenter.viewport
     }
 
     func setSize(width: Int, height: Int) {
@@ -665,6 +705,16 @@ final class FractalModel {
         guard canZoom, let size = imageSize else { return }
         zoom(atImagePoint: CGPoint(x: size.width / 2, y: size.height / 2),
              factor: inward ? smallZoomStep.factor : 1 / smallZoomStep.factor)
+    }
+
+    func panHorizontally(right: Bool) {
+        guard canZoom else { return }
+        let viewport = renderedViewport
+        let offset = viewport.width * Double(smallZoomStep.rawValue) / 100 * (right ? 1 : -1)
+        rememberZoom()
+        parameters.viewport = Viewport(xMin: viewport.xMin + offset, xMax: viewport.xMax + offset,
+                                       yMin: viewport.yMin, yMax: viewport.yMax)
+        draw()
     }
 
     func zoomToSelection() {

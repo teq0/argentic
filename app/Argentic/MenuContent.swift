@@ -126,6 +126,12 @@ struct ImageMenuContent: View {
     var body: some View {
         Button("Draw") { model.draw() }
             .keyboardShortcut("d")
+        Button("Randomise") { model.randomize() }
+            .keyboardShortcut("r")
+            .disabled(model.isRendering)
+        Button("Randomise and Reset Coordinates") { model.randomize(resetView: true) }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+            .disabled(model.isRendering)
         Toggle("Use Metal GPU Rendering", isOn: Binding(
             get: { model.renderingBackend == .metal }, set: { model.setUseMetal($0) }
         ))
@@ -136,8 +142,16 @@ struct ImageMenuContent: View {
             .keyboardShortcut("[")
             .disabled(!model.canGoBack)
         Button("Small Zoom In (\(model.smallZoomStep.rawValue)%)") { model.smallZoom(inward: true) }
+            .keyboardShortcut(.downArrow, modifiers: .command)
             .disabled(!model.canZoom)
         Button("Small Zoom Out (\(model.smallZoomStep.rawValue)%)") { model.smallZoom(inward: false) }
+            .keyboardShortcut(.upArrow, modifiers: .command)
+            .disabled(!model.canZoom)
+        Button("Pan Left (\(model.smallZoomStep.rawValue)%)") { model.panHorizontally(right: false) }
+            .keyboardShortcut(.leftArrow, modifiers: .command)
+            .disabled(!model.canZoom)
+        Button("Pan Right (\(model.smallZoomStep.rawValue)%)") { model.panHorizontally(right: true) }
+            .keyboardShortcut(.rightArrow, modifiers: .command)
             .disabled(!model.canZoom)
         SmallZoomStepPicker(model: model)
         Picker("Click Zoom Behaviour", selection: Binding(
