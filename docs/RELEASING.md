@@ -153,9 +153,11 @@ Edit the fragments as needed, preview again, and commit the versioned directory
 before creating the tag. Leave any changes not intended for this release in
 `changes/unreleased/` instead of moving them. Each release needs at least one
 nonempty fragment; invalid names and missing or empty fragments stop the macOS
-release workflow. The generated notes include installation information and group
-changes by category. Versioned fragments stay in the repository as release
-history, and changes made after tagging cannot affect that tag's notes.
+release workflow. The `tag-release` task checks that the generator and versioned
+fragments are committed and valid before creating or pushing a tag. The generated
+notes include installation information and group changes by category. Versioned
+fragments stay in the repository as release history, and changes made after
+tagging cannot affect that tag's notes.
 
 The macOS workflow creates the draft using fragments from the exact tagged
 source. It does not overwrite notes on an existing draft during a rerun, so
@@ -267,6 +269,10 @@ The archive and exported IPA are written beneath `app/.build/ios-release/`.
 - **Cannot create the draft:** check GitHub Actions permissions and repository
   policy. A draft is created only after signing, notarization and Gatekeeper
   validation have succeeded.
+- **No change fragments found:** the tagged commit must contain nonempty
+  `changes/vMAJOR.MINOR.PATCH/*.md` fragments. Preparing them after tagging
+  cannot fix a rerun of that tag because the workflow checks out the tag. Prepare
+  and commit the fragments, then create a new version tag.
 - **iOS profile or bundle mismatch:** recreate the App Store profile for
   `com.teq0.argentic` with the Apple Distribution certificate and the same team.
 - **App Store Connect upload rejected:** confirm the API key has upload access,

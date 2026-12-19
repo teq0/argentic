@@ -65,5 +65,72 @@ class ReleaseNotesTests(unittest.TestCase):
             self.assertIn("No change fragments", missing.stderr)
 
 
+class TagReleaseTests(unittest.TestCase):
+    def test_tag_requires_committed_valid_release_notes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = root / "repo"
+            remote = root / "remote.git"
+            repo.mkdir()
+
+            def git(*args):
+                return subprocess.run(
+                    ["git", *args], cwd=repo, check=True, capture_output=True, text=True
+                )
+
+            def tag_release():
+                return subprocess.run(
+                    ["bash", "app/Tools/tag_release.sh", "v1.2.3"],
+                    cwd=repo, capture_output=True, text=True,
+                )
+
+            git("init", "-q")
+            git("config", "user.name", "Release Test")
+            git("config", "user.email", "release-test@example.invalid")
+            subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+            git("remote", "add", "origin", str(remote))
+            tools = repo / "app" / "Tools"
+            tools.mkdir(parents=True)
+            for name in ("tag_release.sh", "release_notes.py"):
+                shutil.copyfile(Path(__file__).with_name(name), tools / name)
+            git("add", "app")
+            git("commit", "-qm", "Add release tools")
+
+            missing = tag_release()
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("Commit release-note fragments", missing.stderr)
+            self.assertEqual(git("tag", "--list").stdout, "")
+
+            release = repo / "changes" / "v1.2.3"
+            release.mkdir(parents=True)
+            fragment = release / "added-example.md"
+            fragment.write_text(" \n", encoding="utf-8")
+            uncommitted = tag_release()
+            self.assertNotEqual(uncommitted.returncode, 0)
+            self.assertIn("before tagging", uncommitted.stderr)
+            git("add", "changes")
+            git("commit", "-qm", "Add empty fragment")
+
+            invalid = tag_release()
+            self.assertNotEqual(invalid.returncode, 0)
+            self.assertIn("Empty change fragment", invalid.stderr)
+            self.assertEqual(git("tag", "--list").stdout, "")
+            fragment.write_text("Add an example.\n", encoding="utf-8")
+            self.assertNotEqual(tag_release().returncode, 0)
+            git("add", "changes")
+            git("commit", "-qm", "Complete release notes")
+
+            result = tag_release()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(git("tag", "--list").stdout.strip(), "v1.2.3")
+            self.assertEqual(
+                subprocess.run(
+                    ["git", "--git-dir", str(remote), "tag", "--list"],
+                    check=True, capture_output=True, text=True,
+                ).stdout.strip(),
+                "v1.2.3",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
