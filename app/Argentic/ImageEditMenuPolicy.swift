@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 
-/// AppKit adds text services independently of SwiftUI's command groups. Keep only our image action.
+/// AppKit adds text services independently of SwiftUI's command groups. Keep only our image commands.
 @MainActor
 final class ImageEditMenuPolicy {
     private var observers: [NSObjectProtocol] = []
@@ -13,17 +13,35 @@ final class ImageEditMenuPolicy {
                 MainActor.assumeIsolated { Self.keepOnlyCopyImage(in: NSApp.mainMenu) }
             })
         }
+        observers.append(NotificationCenter.default.addObserver(forName: NSMenu.didAddItemNotification, object: nil, queue: .main) { notification in
+            MainActor.assumeIsolated {
+                guard let edit = notification.object as? NSMenu,
+                      edit === Self.editMenu(in: NSApp.mainMenu) else { return }
+                // SwiftUI inserts system items while opening the menu; removing them mid-update breaks its indices.
+                for item in edit.items where !Self.isImageCommand(item) {
+                    item.isHidden = true
+                }
+            }
+        })
         Self.keepOnlyCopyImage(in: NSApp.mainMenu)
     }
 
     static func keepOnlyCopyImage(in mainMenu: NSMenu?) {
-        // Locate our command rather than relying on the system's localized "Edit" menu title.
-        guard let edit = mainMenu?.items.compactMap(\.submenu).first(where: { menu in
-            menu.items.contains(where: isCopyImageCommand)
-        }) else { return }
-        for item in edit.items where !isCopyImageCommand(item) {
+        guard let edit = editMenu(in: mainMenu) else { return }
+        for item in edit.items where !isImageCommand(item) {
             edit.removeItem(item)
         }
+    }
+
+    private static func editMenu(in mainMenu: NSMenu?) -> NSMenu? {
+        // Locate our command rather than relying on the system's localized "Edit" menu title.
+        mainMenu?.items.compactMap(\.submenu).first(where: { menu in
+            menu.items.contains(where: isCopyImageCommand)
+        })
+    }
+
+    private static func isImageCommand(_ item: NSMenuItem) -> Bool {
+        isCopyImageCommand(item) || item.title == "Copy Thumbnail" || item.title == "Thumbnail Size"
     }
 
     private static func isCopyImageCommand(_ item: NSMenuItem) -> Bool {

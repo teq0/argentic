@@ -126,9 +126,48 @@ workflow and build scripts: tagged source runs with access to signing secrets.
 Configure GitHub rulesets for `v*` tags and protect the default branch as
 appropriate. Do not run this workflow against unreviewed code.
 
+## Writing release notes
+
+Record each user-visible change in its own Markdown file under
+`changes/unreleased/`. This is independent of commit and pull-request titles:
+multiple fragments can accompany one commit, and one fragment can cover work
+from several commits. Name each file with a category and a unique description,
+for example `added-copy-thumbnail.md`, `changed-pause-controls.md`,
+`fixed-image-loading.md`, or `removed-old-option.md`. The supported prefixes are
+`added-`, `changed-`, `fixed-`, and `removed-`.
+
+Write one change per file as plain Markdown text, without a heading or leading
+bullet; the generator adds those. Commit fragments along with the changes they
+describe. Create `changes/unreleased/` again if it does not exist.
+
+Before tagging a release, review the fragments, then move the tracked fragments
+intended for that release into a directory named for its tag. For example:
+
+```sh
+mkdir -p changes/v0.6.0
+git mv changes/unreleased/*.md changes/v0.6.0/
+mise run release-notes -- v0.6.0
+```
+
+Edit the fragments as needed, preview again, and commit the versioned directory
+before creating the tag. Leave any changes not intended for this release in
+`changes/unreleased/` instead of moving them. Each release needs at least one
+nonempty fragment; invalid names and missing or empty fragments stop the macOS
+release workflow. The generated notes include installation information and group
+changes by category. Versioned fragments stay in the repository as release
+history, and changes made after tagging cannot affect that tag's notes.
+
+The macOS workflow creates the draft using fragments from the exact tagged
+source. It does not overwrite notes on an existing draft during a rerun, so
+manual draft edits are preserved. For older tags that predate this mechanism,
+the workflow uses GitHub-generated notes instead. The iOS/TestFlight workflow
+does not publish GitHub Release notes.
+
 ## Create v0.1.0
 
-1. Commit and push the intended source, including the release workflow and build
+1. Prepare and preview release notes as described above, using the actual
+   version in place of `v0.6.0`. Commit and push the intended source, including
+   the versioned fragments, release workflow and build
    helper, to GitHub. Make sure the Apple membership and all secrets needed for
    the workflows being released are ready before tagging.
 2. From that release commit, create and push the tag:

@@ -122,6 +122,88 @@ final class SavedSettingsTests: XCTestCase {
     }
 
     @MainActor
+    func testResetToInitialDefaultsPreservesRecentFilesAndPersistsSettings() throws {
+        try withDefaults { defaults in
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).loo")
+            try Data().write(to: file)
+            defer { try? FileManager.default.removeItem(at: file) }
+            let model = FractalModel(defaults: defaults)
+            model.savedFile(at: file)
+            let recentFiles = model.recentFiles
+            XCTAssertEqual(recentFiles.count, 1)
+            model.savedSettingGroups = [.zoom]
+            model.parameters = customParameters
+            model.zoomMode = .rectangle
+            model.zoomOutOnClick = true
+            model.clickZoomBehavior = .keepPosition
+            model.smallZoomStep = .fifty
+            model.resetCenter = .classicMandelbrot
+            model.randomiseOptions.juliaMode = true
+            model.randomiseOptions.juliaCoordinates = true
+            model.randomiseOptions.insideOut = false
+            model.showInspector = true
+            model.inspectorTab = .size
+            model.showLoadedDocumentName = false
+            model.imageDisplayMode = .fitToWindow
+            model.imageFormat = .jpeg
+            model.thumbnailSize = .extraLarge
+            model.renderingBackend = .cpu
+            model.selection = CGRect(x: 1, y: 2, width: 3, height: 4)
+            model.updateCanvasMetrics(availableSize: CGSize(width: 200, height: 150), displayScale: 1)
+            defaults.set(true, forKey: "randomiseJulia")
+
+            model.resetToInitialDefaults()
+            defer { model.abort() }
+            let size = StartupSizing.imageSize(availableSize: CGSize(width: 200, height: 150), displayScale: 1)
+            var expected = ExampleCatalog.startupParameters
+            expected.width = Int(size.width)
+            expected.height = Int(size.height)
+            expected.antiAlias = 1
+            XCTAssertEqual(model.parameters, expected)
+            XCTAssertTrue(model.isRendering)
+            XCTAssertNil(model.selection)
+            XCTAssertNil(model.loadedDocumentName)
+            XCTAssertEqual(model.recentFiles, recentFiles)
+            XCTAssertEqual(model.savedSettingGroups, SavedSettingGroup.defaultSelectedGroups)
+            XCTAssertEqual(model.zoomMode, .click)
+            XCTAssertFalse(model.zoomOutOnClick)
+            XCTAssertEqual(model.clickZoomBehavior, .defaultBehavior)
+            XCTAssertEqual(model.smallZoomStep, .five)
+            XCTAssertEqual(model.resetCenter, .symmetric)
+            XCTAssertFalse(model.randomiseOptions.juliaMode)
+            XCTAssertFalse(model.randomiseOptions.juliaCoordinates)
+            XCTAssertTrue(model.randomiseOptions.insideOut)
+            XCTAssertFalse(model.showInspector)
+            XCTAssertEqual(model.inspectorTab, .color)
+            XCTAssertTrue(model.showLoadedDocumentName)
+            XCTAssertEqual(model.imageDisplayMode, .platformDefault)
+            XCTAssertEqual(model.imageFormat, .png)
+            XCTAssertEqual(model.thumbnailSize, .medium)
+            XCTAssertEqual(model.renderingBackend, .metal)
+            XCTAssertNil(defaults.object(forKey: "randomiseJulia"))
+
+            let restored = FractalModel(defaults: defaults)
+            XCTAssertEqual(restored.parameters, expected)
+            XCTAssertEqual(restored.recentFiles, recentFiles)
+            XCTAssertEqual(restored.savedSettingGroups, SavedSettingGroup.defaultSelectedGroups)
+            XCTAssertEqual(restored.zoomMode, .click)
+            XCTAssertFalse(restored.randomiseOptions.juliaMode)
+            XCTAssertTrue(restored.randomiseOptions.insideOut)
+            XCTAssertEqual(restored.imageFormat, .png)
+        }
+    }
+
+    @MainActor
+    func testResetWithoutCanvasMetricsStartsDefaultImage() {
+        let model = FractalModel(defaults: nil)
+        model.parameters = customParameters
+        model.resetToInitialDefaults()
+        defer { model.abort() }
+        XCTAssertEqual(model.parameters, ExampleCatalog.startupParameters)
+        XCTAssertTrue(model.isRendering)
+    }
+
+    @MainActor
     func testOnlySelectedGroupsRestoreAndNestedEditsAreSaved() throws {
         try withDefaults { defaults in
             let model = FractalModel(defaults: defaults)
@@ -181,27 +263,57 @@ final class SavedSettingsTests: XCTestCase {
     func testResetCenterIsRememberedOnlyWithZoomControls() throws {
         try withDefaults { defaults in
             let model = FractalModel(defaults: defaults)
-            XCTAssertEqual(model.resetCenter, .mandelbrot)
+            XCTAssertEqual(model.resetCenter, .symmetric)
             model.savedSettingGroups = [.zoom]
-            model.resetCenter = .origin
-            XCTAssertEqual(FractalModel(defaults: defaults).resetCenter, .origin)
+            model.resetCenter = .classicMandelbrot
+            XCTAssertEqual(FractalModel(defaults: defaults).resetCenter, .classicMandelbrot)
             model.savedSettingGroups = []
-            XCTAssertEqual(model.resetCenter, .origin)
-            XCTAssertEqual(FractalModel(defaults: defaults).resetCenter, .mandelbrot)
+            XCTAssertEqual(model.resetCenter, .classicMandelbrot)
+            XCTAssertEqual(FractalModel(defaults: defaults).resetCenter, .symmetric)
         }
     }
 
     @MainActor
-    func testOlderZoomSettingsWithoutResetCenterUseMandelbrotDefault() throws {
+    func testThumbnailSizeIsRestoredOnlyWhenExportSettingsAreSelected() throws {
+        try withDefaults { defaults in
+            let model = FractalModel(defaults: defaults)
+            XCTAssertEqual(model.thumbnailSize, .medium)
+            model.savedSettingGroups = [.export]
+            model.thumbnailSize = .extraLarge
+            XCTAssertEqual(FractalModel(defaults: defaults).thumbnailSize, .extraLarge)
+            model.savedSettingGroups = []
+            XCTAssertEqual(model.thumbnailSize, .extraLarge)
+            XCTAssertEqual(FractalModel(defaults: defaults).thumbnailSize, .medium)
+        }
+    }
+
+    @MainActor
+    func testOlderSettingsWithoutThumbnailSizeUseDefault() throws {
+        try withDefaults { defaults in
+            let model = FractalModel(defaults: defaults)
+            model.savedSettingGroups = [.export]
+            model.imageFormat = .jpeg
+            let data = try XCTUnwrap(defaults.data(forKey: "savedAppSettings"))
+            var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            object.removeValue(forKey: "thumbnailSize")
+            defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "savedAppSettings")
+            let restored = FractalModel(defaults: defaults)
+            XCTAssertEqual(restored.thumbnailSize, .medium)
+            XCTAssertEqual(restored.imageFormat, .jpeg)
+        }
+    }
+
+    @MainActor
+    func testOlderZoomSettingsWithoutResetCenterUseSymmetricDefault() throws {
         try withDefaults { defaults in
             let model = FractalModel(defaults: defaults)
             model.savedSettingGroups = [.zoom]
-            model.resetCenter = .origin
+            model.resetCenter = .classicMandelbrot
             let data = try XCTUnwrap(defaults.data(forKey: "savedAppSettings"))
             var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
             object.removeValue(forKey: "resetCenter")
             defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: "savedAppSettings")
-            XCTAssertEqual(FractalModel(defaults: defaults).resetCenter, .mandelbrot)
+            XCTAssertEqual(FractalModel(defaults: defaults).resetCenter, .symmetric)
         }
     }
 
@@ -239,6 +351,42 @@ final class SavedSettingsTests: XCTestCase {
 
             model.showLoadedDocumentName = true
             XCTAssertTrue(FractalModel(defaults: defaults).showLoadedDocumentName)
+        }
+    }
+
+    @MainActor
+    func testRandomiseOptionsPersistIndependentlyOfSavedGroups() throws {
+        try withDefaults { defaults in
+            let model = FractalModel(defaults: defaults)
+            XCTAssertTrue(model.randomiseOptions.view)
+            XCTAssertFalse(model.randomiseOptions.juliaMode)
+            XCTAssertFalse(model.randomiseOptions.juliaCoordinates)
+            XCTAssertTrue(model.randomiseOptions.insideOut)
+            model.savedSettingGroups = []
+            model.randomiseOptions.view = false
+            model.randomiseOptions.juliaMode = true
+            model.randomiseOptions.juliaCoordinates = true
+            model.randomiseOptions.insideOut = false
+            let restored = FractalModel(defaults: defaults)
+            XCTAssertFalse(restored.randomiseOptions.view)
+            XCTAssertTrue(restored.randomiseOptions.juliaMode)
+            XCTAssertTrue(restored.randomiseOptions.juliaCoordinates)
+            XCTAssertFalse(restored.randomiseOptions.insideOut)
+            restored.randomiseOptions.juliaMode = false
+            XCTAssertFalse(FractalModel(defaults: defaults).randomiseOptions.juliaMode)
+            XCTAssertTrue(FractalModel(defaults: defaults).randomiseOptions.juliaCoordinates)
+        }
+    }
+
+    @MainActor
+    func testLegacyRandomiseJuliaOptionRestoresBothJuliaOptions() throws {
+        try withDefaults { defaults in
+            defaults.set(true, forKey: "randomiseJulia")
+
+            let model = FractalModel(defaults: defaults)
+
+            XCTAssertTrue(model.randomiseOptions.juliaMode)
+            XCTAssertTrue(model.randomiseOptions.juliaCoordinates)
         }
     }
 

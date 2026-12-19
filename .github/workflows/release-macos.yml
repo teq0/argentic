@@ -55,6 +55,16 @@ jobs:
           ref: refs/tags/${{ steps.version.outputs.tag }}
           persist-credentials: false
 
+      - name: Validate release notes
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if [[ -f app/Tools/release_notes.py ]]; then
+            python3 -I app/Tools/release_notes.py "$RELEASE_TAG" > /dev/null
+          else
+            echo "::warning::This tag predates change fragments; GitHub-generated notes will be used."
+          fi
+
       - name: Set up mise
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
@@ -212,6 +222,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out the tagged source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/tags/${{ needs.build.outputs.tag }}
+          persist-credentials: false
+
       - name: Download signed release files
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -233,8 +249,15 @@ jobs:
             echo "Using existing draft release $RELEASE_TAG"
           else
             echo "Creating draft release $RELEASE_TAG"
-            gh release create "$RELEASE_TAG" --verify-tag --draft \
-              --title "Argentic $RELEASE_TAG" --generate-notes \
-              --notes 'Universal macOS app for Apple Silicon (ARM64) and Intel (x86_64). Requires macOS 14 Sonoma or later. Signed with Developer ID and notarized by Apple. Unzip and drag Argentic.app to Applications. SHA256SUMS.txt contains the download checksum.'
+            if [[ -f app/Tools/release_notes.py ]]; then
+              python3 -I app/Tools/release_notes.py "$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
+              gh release create "$RELEASE_TAG" --verify-tag --draft \
+                --title "Argentic $RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+            else
+              echo "::warning::This tag predates change fragments; using GitHub-generated notes."
+              gh release create "$RELEASE_TAG" --verify-tag --draft \
+                --title "Argentic $RELEASE_TAG" --generate-notes \
+                --notes 'Universal macOS app for Apple Silicon (ARM64) and Intel (x86_64). Requires macOS 14 Sonoma or later. Signed with Developer ID and notarized by Apple. Unzip and drag Argentic.app to Applications. SHA256SUMS.txt contains the download checksum.'
+            fi
           fi
           gh release upload "$RELEASE_TAG" dist/*.zip dist/SHA256SUMS.txt --clobber

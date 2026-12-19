@@ -35,6 +35,97 @@ final class FractalModelTests: XCTestCase {
     }
 
     @MainActor
+    private func pauseAfterFirstBand(_ model: FractalModel) async throws {
+        let deadline = Date().addingTimeInterval(30)
+        while model.progress == 0 && model.isRendering && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        XCTAssertGreaterThan(model.progress, 0)
+        XCTAssertLessThan(model.progress, 1)
+        model.pause()
+        while model.isPausing && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        XCTAssertTrue(model.isPaused)
+    }
+
+    @MainActor
+    func testPauseAndContinueRetainRenderProgress() async throws {
+        let model = FractalModel(defaults: nil)
+        model.renderingBackend = .cpu
+        model.parameters.width = 512
+        model.parameters.height = 768
+        model.parameters.maxIterations = 512
+        model.draw()
+        try await pauseAfterFirstBand(model)
+        let pausedProgress = model.progress
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertEqual(model.progress, pausedProgress)
+        XCTAssertTrue(model.isRendering)
+
+        model.continueRender()
+        XCTAssertFalse(model.isPaused)
+        XCTAssertEqual(model.progress, pausedProgress)
+        try await waitForRender(model)
+        XCTAssertEqual(model.progress, 1)
+        let resumedImage = try XCTUnwrap(model.image)
+        let reference = try XCTUnwrap(FractalImage(parameters: model.parameters, backend: .cpu))
+        XCTAssertTrue(reference.compute(rows: 0..<reference.height, cancel: CancelToken()))
+        reference.colorize(rows: 0..<reference.height, with: model.parameters)
+        let referenceImage = try XCTUnwrap(reference.makeCGImage())
+        XCTAssertEqual(
+            try XCTUnwrap(resumedImage.dataProvider?.data) as Data,
+            try XCTUnwrap(referenceImage.dataProvider?.data) as Data
+        )
+    }
+
+    @MainActor
+    func testPauseAndContinueWithMetal() async throws {
+        let model = FractalModel(defaults: nil)
+        model.renderingBackend = .metal
+        model.parameters.width = 64
+        model.parameters.height = 96
+        model.parameters.maxIterations = 8
+        model.draw()
+        model.pause()
+        let deadline = Date().addingTimeInterval(30)
+        while model.isPausing && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        XCTAssertTrue(model.isPaused, model.message ?? "")
+        model.continueRender()
+        try await waitForRender(model)
+        XCTAssertEqual(model.progress, 1)
+        XCTAssertNotNil(model.image)
+    }
+
+    @MainActor
+    func testAbortAndNewDrawDiscardPausedRender() async throws {
+        let model = FractalModel(defaults: nil)
+        model.renderingBackend = .cpu
+        model.parameters.width = 512
+        model.parameters.height = 768
+        model.parameters.maxIterations = 512
+        model.draw()
+        try await pauseAfterFirstBand(model)
+        model.abort()
+        XCTAssertFalse(model.isPaused)
+        XCTAssertFalse(model.isRendering)
+
+        model.draw()
+        try await pauseAfterFirstBand(model)
+        model.parameters.width = 32
+        model.parameters.height = 24
+        model.parameters.maxIterations = 4
+        model.draw()
+        XCTAssertFalse(model.isPaused)
+        try await waitForRender(model)
+        XCTAssertEqual(model.progress, 1)
+        XCTAssertEqual(model.image?.width, 32)
+        XCTAssertEqual(model.image?.height, 24)
+    }
+
+    @MainActor
     func testGPUPrecisionWarningShowsBackendShortcut() async throws {
         let model = FractalModel(defaults: nil)
         model.parameters.width = 32
@@ -75,6 +166,8 @@ final class FractalModelTests: XCTestCase {
     func testRandomiseRendersCompatibleSettingsAndPreservesOutputChoices() async throws {
         let model = try await renderedModel()
         model.renderingBackend = .cpu
+        model.randomiseOptions.juliaMode = true
+        model.randomiseOptions.juliaCoordinates = true
         model.parameters.antiAlias = 2
         model.zoom(atImagePoint: CGPoint(x: 9, y: 7), factor: 2)
         try await waitForRender(model)
@@ -84,6 +177,11 @@ final class FractalModelTests: XCTestCase {
         var formulas = Set<Int>()
         var renders = Set<Int>()
         var blends = Set<Int>()
+        var coordinateFlags = Set<Int>()
+        var juliaModes = Set<Bool>()
+        var insideOutModes = Set<Bool>()
+        var juliaConstantsX = Set<Double>()
+        var juliaConstantsY = Set<Double>()
         var centres = Set<Double>()
 
         for _ in 0..<20 {
@@ -98,6 +196,7 @@ final class FractalModelTests: XCTestCase {
             XCTAssertEqual(p.formula >= 100, p.render >= 30)
             XCTAssertTrue((1...26).contains(p.blend))
             XCTAssertTrue((1...6).contains(p.rgbOrder))
+            XCTAssertTrue((0...1).contains(p.coordinateFlag))
             XCTAssertTrue((0.25...4.0).contains(p.viewport.width))
             XCTAssertTrue((-2.0...2.0).contains((p.viewport.xMin + p.viewport.xMax) / 2))
             XCTAssertTrue((-2.0...2.0).contains((p.viewport.yMin + p.viewport.yMax) / 2))
@@ -106,13 +205,21 @@ final class FractalModelTests: XCTestCase {
             XCTAssertEqual(p.height, original.height)
             XCTAssertEqual(p.antiAlias, original.antiAlias)
             XCTAssertEqual(p.maxIterations, original.maxIterations)
-            XCTAssertEqual(p.juliaMode, original.juliaMode)
+            if p.juliaMode {
+                XCTAssertTrue((-2.0...2.0).contains(p.juliaX))
+                XCTAssertTrue((-2.0...2.0).contains(p.juliaY))
+                juliaConstantsX.insert(p.juliaX)
+                juliaConstantsY.insert(p.juliaY)
+            }
             XCTAssertEqual(model.renderingBackend, .cpu)
             XCTAssertFalse(model.canGoBack)
             XCTAssertNotNil(model.image)
             formulas.insert(p.formula)
             renders.insert(p.render)
             blends.insert(p.blend)
+            coordinateFlags.insert(p.coordinateFlag)
+            juliaModes.insert(p.juliaMode)
+            insideOutModes.insert(p.insideOut)
             centres.insert((p.viewport.xMin + p.viewport.xMax) / 2)
         }
         XCTAssertGreaterThan(formulas.count, 1)
@@ -120,13 +227,19 @@ final class FractalModelTests: XCTestCase {
         XCTAssertTrue(formulas.contains { $0 < 100 })
         XCTAssertGreaterThan(renders.count, 1)
         XCTAssertGreaterThan(blends.count, 1)
+        XCTAssertEqual(coordinateFlags, Set(0...1))
+        XCTAssertEqual(juliaModes, [false, true])
+        XCTAssertEqual(insideOutModes, [false, true])
+        XCTAssertGreaterThan(juliaConstantsX.count, 1)
+        XCTAssertGreaterThan(juliaConstantsY.count, 1)
         XCTAssertGreaterThan(centres.count, 1)
     }
 
     @MainActor
     func testRandomiseAndResetMatchesSeparateCommands() async throws {
-        for juliaMode in [false, true] {
-            for center in [ResetCenter.mandelbrot, .origin] {
+        var selectedJuliaModes = Set<Bool>()
+        for seed in UInt64(1)...8 {
+            for center in [ResetCenter.classicMandelbrot, .symmetric] {
                 let combined = FractalModel(defaults: nil)
                 let separate = FractalModel(defaults: nil)
                 for model in [combined, separate] {
@@ -134,12 +247,14 @@ final class FractalModelTests: XCTestCase {
                     model.parameters.width = 32
                     model.parameters.height = 24
                     model.parameters.maxIterations = 4
-                    model.parameters.juliaMode = juliaMode
+                    model.parameters.juliaMode = false
+                    model.randomiseOptions.juliaMode = true
                     model.parameters.fitAspect = false
                     model.resetCenter = center
                 }
-                var combinedGenerator = SeededRandomGenerator()
-                var separateGenerator = SeededRandomGenerator()
+                let state = seed &* 0x9E3779B97F4A7C15
+                var combinedGenerator = SeededRandomGenerator(state: state)
+                var separateGenerator = SeededRandomGenerator(state: state)
                 combined.randomize(resetView: true, using: &combinedGenerator)
                 separate.randomize(using: &separateGenerator)
                 try await waitForRender(separate)
@@ -148,9 +263,76 @@ final class FractalModelTests: XCTestCase {
                 try await waitForRender(separate)
                 XCTAssertEqual(combined.parameters, separate.parameters)
                 XCTAssertTrue(combined.parameters.fitAspect)
-                XCTAssertEqual(combined.parameters.viewport, juliaMode ? ResetCenter.origin.viewport : center.viewport)
+                selectedJuliaModes.insert(combined.parameters.juliaMode)
+                XCTAssertEqual(combined.parameters.viewport, combined.parameters.juliaMode ? ResetCenter.symmetric.viewport : center.viewport)
                 XCTAssertFalse(combined.canGoBack)
             }
+        }
+        XCTAssertEqual(selectedJuliaModes, [false, true])
+    }
+
+    @MainActor
+    func testRandomiseOptionsPreserveExcludedSettings() async throws {
+        for mask in 0..<16 {
+            let model = try await renderedModel()
+            model.renderingBackend = .cpu
+            model.parameters.viewport = Viewport(xMin: 5, xMax: 7, yMin: -4, yMax: -3)
+            model.parameters.juliaMode = true
+            model.parameters.juliaX = 0.123
+            model.parameters.juliaY = -0.456
+            model.parameters.insideOut = true
+            model.randomiseOptions.view = mask & 1 != 0
+            model.randomiseOptions.juliaMode = mask & 2 != 0
+            model.randomiseOptions.juliaCoordinates = mask & 4 != 0
+            model.randomiseOptions.insideOut = mask & 8 != 0
+            let original = model.parameters
+            var generator = SeededRandomGenerator()
+            model.randomize(using: &generator)
+            try await waitForRender(model)
+            if !model.randomiseOptions.view { XCTAssertEqual(model.parameters.viewport, original.viewport) }
+            if !model.randomiseOptions.juliaMode { XCTAssertEqual(model.parameters.juliaMode, original.juliaMode) }
+            if !model.randomiseOptions.juliaCoordinates {
+                XCTAssertEqual(model.parameters.juliaX, original.juliaX)
+                XCTAssertEqual(model.parameters.juliaY, original.juliaY)
+            }
+            if !model.randomiseOptions.insideOut { XCTAssertEqual(model.parameters.insideOut, original.insideOut) }
+        }
+    }
+
+    @MainActor
+    func testRandomiseJuliaCoordinatesWithoutChangingJuliaMode() async throws {
+        let model = try await renderedModel()
+        model.renderingBackend = .cpu
+        model.parameters.juliaMode = false
+        model.parameters.juliaX = 5
+        model.parameters.juliaY = -5
+        model.randomiseOptions.juliaCoordinates = true
+        var generator = SeededRandomGenerator()
+
+        model.randomize(using: &generator)
+        try await waitForRender(model)
+
+        XCTAssertFalse(model.parameters.juliaMode)
+        XCTAssertTrue((-2.0...2.0).contains(model.parameters.juliaX))
+        XCTAssertTrue((-2.0...2.0).contains(model.parameters.juliaY))
+    }
+
+    @MainActor
+    func testRandomiseAndResetAlwaysResetsViewWhenViewRandomisationIsOff() async throws {
+        for juliaMode in [false, true] {
+            let model = try await renderedModel()
+            model.renderingBackend = .cpu
+            model.randomiseOptions.view = false
+            model.randomiseOptions.juliaMode = false
+            model.randomiseOptions.juliaCoordinates = false
+            model.parameters.juliaMode = juliaMode
+            model.parameters.viewport = Viewport(xMin: 5, xMax: 7, yMin: -4, yMax: -3)
+            model.parameters.fitAspect = false
+            var generator = SeededRandomGenerator()
+            model.randomize(resetView: true, using: &generator)
+            try await waitForRender(model)
+            XCTAssertEqual(model.parameters.viewport, juliaMode ? ResetCenter.symmetric.viewport : model.resetCenter.viewport)
+            XCTAssertTrue(model.parameters.fitAspect)
         }
     }
 
@@ -366,11 +548,53 @@ final class FractalModelTests: XCTestCase {
     }
 
     @MainActor
+    func testResetToInitialDefaultsClearsHistoryAndReplacesImage() async throws {
+        let model = try await renderedModel()
+        model.zoom(atImagePoint: CGPoint(x: 9, y: 7), factor: 2)
+        try await waitForRender(model)
+        XCTAssertTrue(model.canGoBack)
+        model.selection = CGRect(x: 1, y: 2, width: 10, height: 10)
+        model.updateCanvasMetrics(availableSize: CGSize(width: 200, height: 150), displayScale: 1)
+
+        model.resetToInitialDefaults()
+        XCTAssertFalse(model.canGoBack)
+        XCTAssertNil(model.selection)
+        XCTAssertTrue(model.isRendering)
+        try await waitForRender(model)
+        XCTAssertEqual(model.image?.width, model.parameters.width)
+        XCTAssertEqual(model.image?.height, model.parameters.height)
+        XCTAssertEqual(model.parameters.formula, ExampleCatalog.startupParameters.formula)
+        XCTAssertEqual(model.progress, 1)
+    }
+
+    @MainActor
+    func testResetJuliaCoordinatesPreservesOtherParametersAndHistory() async throws {
+        let model = try await renderedModel()
+        model.renderingBackend = .cpu
+        model.zoom(atImagePoint: CGPoint(x: 9, y: 7), factor: 2)
+        try await waitForRender(model)
+        XCTAssertTrue(model.canGoBack)
+        for juliaMode in [false, true] {
+            model.parameters.juliaMode = juliaMode
+            model.parameters.juliaX = 1.2
+            model.parameters.juliaY = -1.3
+            var expected = model.parameters
+            expected.juliaX = FractalParameters().juliaX
+            expected.juliaY = FractalParameters().juliaY
+            model.resetJuliaCoordinates()
+            XCTAssertTrue(model.isRendering)
+            try await waitForRender(model)
+            XCTAssertEqual(model.parameters, expected)
+            XCTAssertTrue(model.canGoBack)
+        }
+    }
+
+    @MainActor
     func testResetCenterChoiceAppliesOnlyToNonJuliaResets() async throws {
         let model = try await renderedModel()
         model.parameters.juliaMode = false
         let original = model.parameters.viewport
-        model.resetCenter = .origin
+        model.resetCenter = .symmetric
         XCTAssertEqual(model.parameters.viewport, original)
         model.parameters.fitAspect = false
         model.resetCoordinates()
@@ -378,7 +602,7 @@ final class FractalModelTests: XCTestCase {
         XCTAssertEqual(model.parameters.viewport, Viewport(xMin: -2, xMax: 2, yMin: -1.5, yMax: 1.5))
         XCTAssertTrue(model.parameters.fitAspect)
 
-        model.resetCenter = .mandelbrot
+        model.resetCenter = .classicMandelbrot
         model.resetCoordinates()
         try await waitForRender(model)
         XCTAssertEqual(model.parameters.viewport, .default)
@@ -387,7 +611,7 @@ final class FractalModelTests: XCTestCase {
         model.resetCoordinates()
         try await waitForRender(model)
         XCTAssertEqual(model.parameters.viewport, Viewport(xMin: -2, xMax: 2, yMin: -1.5, yMax: 1.5))
-        model.resetCenter = .origin
+        model.resetCenter = .symmetric
         model.resetCoordinates()
         try await waitForRender(model)
         XCTAssertEqual(model.parameters.viewport, Viewport(xMin: -2, xMax: 2, yMin: -1.5, yMax: 1.5))

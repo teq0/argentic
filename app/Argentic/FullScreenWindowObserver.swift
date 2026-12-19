@@ -64,6 +64,7 @@ struct FullScreenWindowObserver: NSViewRepresentable {
         private var closing = false
         private var restoreFullScreen = false
         private var transitioning = false
+        private var resetWindowedPending = false
         private var restoreQueued = false
         private var restoreTask: Task<Void, Never>?
         private var verificationTask: Task<Void, Never>?
@@ -99,6 +100,7 @@ struct FullScreenWindowObserver: NSViewRepresentable {
             window.collectionBehavior.remove(.fullScreenNone)
             window.collectionBehavior.insert(.fullScreenPrimary)
             model.fullScreenStateProvider = { [weak self] in self?.stateForSaving }
+            model.resetFullScreen = { [weak self] in self?.resetToWindowed() }
 
             observe(NSWindow.didBecomeKeyNotification, object: window) { [weak self] in self?.restoreIfVisible() }
             observe(NSWindow.didBecomeMainNotification, object: window) { [weak self] in self?.restoreIfVisible() }
@@ -124,6 +126,7 @@ struct FullScreenWindowObserver: NSViewRepresentable {
                   window.attachedSheet == nil, !window.inLiveResize else { return }
             if window.styleMask.contains(.fullScreen) == restoreFullScreen {
                 restored = true
+                resetWindowedPending = false
                 model.isFullScreen = restoreFullScreen
                 return
             }
@@ -191,9 +194,26 @@ struct FullScreenWindowObserver: NSViewRepresentable {
             guard !closing else { return }
             cancelRestorationTasks()
             transitioning = false
+            if resetWindowedPending && fullScreen {
+                restored = false
+                model.isFullScreen = false
+                restoreIfVisible()
+                return
+            }
+            resetWindowedPending = false
             restored = true
             model.isFullScreen = fullScreen
             logger.info("Native full-screen transition completed: \(fullScreen)")
+        }
+
+        private func resetToWindowed() {
+            cancelRestorationTasks()
+            resetWindowedPending = true
+            restoreFullScreen = false
+            restoreAttempts = 0
+            restored = false
+            model.isFullScreen = false
+            restoreIfVisible()
         }
 
         private func prepareToClose() {
@@ -217,6 +237,8 @@ struct FullScreenWindowObserver: NSViewRepresentable {
             observers.forEach(NotificationCenter.default.removeObserver)
             observers.removeAll()
             window = nil
+            model.fullScreenStateProvider = nil
+            model.resetFullScreen = nil
         }
     }
 }

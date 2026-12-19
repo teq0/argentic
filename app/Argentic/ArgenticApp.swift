@@ -71,6 +71,7 @@ struct PrimaryFractalCommands: Commands {
         CommandGroup(replacing: .appSettings) {
             Button("Settings…") { model.showingSavedSettings = true }
                 .keyboardShortcut(",")
+            Button("Reset to Initial Defaults…") { model.showingResetDefaultsConfirmation = true }
         }
         CommandGroup(replacing: .help) { HelpMenuContent(model: model) }
         CommandGroup(replacing: .undoRedo) {}

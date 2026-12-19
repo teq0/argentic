@@ -28,7 +28,7 @@ enum SavedSettingGroup: String, CaseIterable, Identifiable, Codable {
         case .coordinates: return "View Coordinates"
         case .inspector: return "Inspector"
         case .display: return "Image Display"
-        case .export: return "Export Format"
+        case .export: return "Export Format and Thumbnail Size"
         case .fullScreen: return "Full-Screen State"
         }
     }
@@ -38,7 +38,7 @@ enum SavedSettingGroup: String, CaseIterable, Identifiable, Codable {
         case .zoom: return "Click behaviour, zoom mode, click-zoom direction, small zoom step and reset centre."
         case .inspector: return "Visibility and selected panel."
         case .display: return "Fit to Window or Actual Pixels (100%) display mode."
-        case .export: return "Last image export format."
+        case .export: return "Last image export format and clipboard thumbnail size."
         case .fullScreen: return "Remember the main fractal window's full-screen/windowed state on quit (macOS)."
         case .rendering: return "Use Metal GPU rendering or double-precision CPU rendering."
         case .fractal: return "Formula, render, iterations, Julia settings, transforms and mapping."
@@ -58,16 +58,17 @@ struct SavedAppSettings: Codable {
     var zoomOutOnClick = false
     var clickZoomBehavior = ClickZoomBehavior.defaultBehavior
     var smallZoomStep = SmallZoomStep.five
-    var resetCenter = ResetCenter.mandelbrot
+    var resetCenter = ResetCenter.symmetric
     var showInspector = false
     var inspectorTab = InspectorTab.color
     var imageFormat = ImageFormat.png
+    var thumbnailSize = ThumbnailSize.medium
     var renderingBackend = RenderingBackend.metal
     var isFullScreen = false
     var imageDisplayMode = ImageDisplayMode.platformDefault
 
     private enum CodingKeys: String, CodingKey {
-        case parameters, customImageWidth, customImageHeight, zoomMode, zoomOutOnClick, clickZoomBehavior, smallZoomStep, resetCenter, showInspector, inspectorTab, imageFormat, renderingBackend, isFullScreen, imageDisplayMode
+        case parameters, customImageWidth, customImageHeight, zoomMode, zoomOutOnClick, clickZoomBehavior, smallZoomStep, resetCenter, showInspector, inspectorTab, imageFormat, thumbnailSize, renderingBackend, isFullScreen, imageDisplayMode
     }
 
     init(from decoder: Decoder) throws {
@@ -79,10 +80,11 @@ struct SavedAppSettings: Codable {
         zoomOutOnClick = try c.decodeIfPresent(Bool.self, forKey: .zoomOutOnClick) ?? false
         clickZoomBehavior = try c.decodeIfPresent(ClickZoomBehavior.self, forKey: .clickZoomBehavior) ?? .defaultBehavior
         smallZoomStep = try c.decodeIfPresent(SmallZoomStep.self, forKey: .smallZoomStep) ?? .five
-        resetCenter = try c.decodeIfPresent(ResetCenter.self, forKey: .resetCenter) ?? .mandelbrot
+        resetCenter = try c.decodeIfPresent(ResetCenter.self, forKey: .resetCenter) ?? .symmetric
         showInspector = try c.decodeIfPresent(Bool.self, forKey: .showInspector) ?? false
         inspectorTab = try c.decodeIfPresent(InspectorTab.self, forKey: .inspectorTab) ?? .color
         imageFormat = try c.decodeIfPresent(ImageFormat.self, forKey: .imageFormat) ?? .png
+        thumbnailSize = try c.decodeIfPresent(ThumbnailSize.self, forKey: .thumbnailSize) ?? .medium
         renderingBackend = try c.decodeIfPresent(RenderingBackend.self, forKey: .renderingBackend) ?? .metal
         isFullScreen = try c.decodeIfPresent(Bool.self, forKey: .isFullScreen) ?? false
         imageDisplayMode = try c.decodeIfPresent(ImageDisplayMode.self, forKey: .imageDisplayMode) ?? .platformDefault
@@ -141,7 +143,10 @@ struct SavedAppSettings: Codable {
             showInspector = model.showInspector
             inspectorTab = model.inspectorTab
         }
-        if groups.contains(.export) { imageFormat = model.imageFormat }
+        if groups.contains(.export) {
+            imageFormat = model.imageFormat
+            thumbnailSize = model.thumbnailSize
+        }
         if groups.contains(.rendering) { renderingBackend = model.renderingBackend }
         if groups.contains(.fullScreen) { isFullScreen = model.fullScreenStateForSaving }
         if groups.contains(.display) { imageDisplayMode = model.imageDisplayMode }
@@ -165,7 +170,10 @@ struct SavedAppSettings: Codable {
             model.showInspector = showInspector
             model.inspectorTab = inspectorTab
         }
-        if groups.contains(.export) { model.imageFormat = imageFormat }
+        if groups.contains(.export) {
+            model.imageFormat = imageFormat
+            model.thumbnailSize = thumbnailSize
+        }
         if groups.contains(.rendering) { model.renderingBackend = renderingBackend }
         if groups.contains(.fullScreen) { model.isFullScreen = isFullScreen }
         if groups.contains(.display) { model.imageDisplayMode = imageDisplayMode }

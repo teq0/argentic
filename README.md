@@ -14,9 +14,9 @@ To clear Lyapunov rendering, choose **Render → Lyapunov → Clear** or **Clear
 
 ## Saving and reopening fractals
 
-PNG and JPEG exports embed Argentic's fractal settings in XMP metadata. Open the exported image to restore its settings and continue zooming, or press Draw to render it again. PNG is recommended for lossless images. Image editors and sharing services may strip metadata, so retain the original export.
+PNG and JPEG exports embed Argentic's fractal settings in XMP metadata. Open the exported image to restore its settings and continue zooming, or press Continue to render it again. PNG is recommended for lossless images. Image editors and sharing services may strip metadata, so retain the original export.
 
-**Edit → Copy Image** (**⌘C**, or **Menu → Edit** on iOS) copies the full-resolution current picture, not a screenshot of the scaled or scrolled view. Copy Image is the only Edit-menu action; the unused standard text-editing entries are removed.
+**Edit → Copy Image** (**⌘C**, or **Menu → Edit** on iOS) copies the full-resolution current picture, not a screenshot of the scaled or scrolled view. **Edit → Copy Thumbnail** copies a resized picture using the selected **Thumbnail Size**. The unused standard text-editing entries are removed.
 
 On iOS, **Menu → File → Save to Photos** saves a lossless PNG directly to the
 Photos library after requesting add-only access. Argentic can add the new image
@@ -82,8 +82,10 @@ The [Release macOS workflow](.github/workflows/release-macos.yml) builds a Unive
 app for Apple Silicon (ARM64) and Intel (x86_64), requiring macOS 14 Sonoma or
 later. Pushing a version tag such as `v0.1.0` signs and notarizes the app and
 uploads a ZIP plus SHA-256 checksum to a **draft GitHub Release** for review; it
-does not publish automatically. An Apple Developer Program membership and
-repository signing secrets are required. See [the release setup guide](docs/RELEASING.md).
+does not publish automatically. Release notes are assembled from individual
+change fragments, independently of commit messages. An Apple Developer Program
+membership and repository signing secrets are required. See
+[the release setup guide](docs/RELEASING.md).
 
 For an unsigned local Universal build, use `mise run build-release -- 0.1.0`.
 

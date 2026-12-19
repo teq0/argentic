@@ -58,12 +58,19 @@ struct FileMenuContent: View {
 }
 
 struct EditMenuContent: View {
-    var model: FractalModel
+    @Bindable var model: FractalModel
 
     var body: some View {
         Button("Copy Image") { model.copyImage() }
             .keyboardShortcut("c")
             .disabled(model.image == nil)
+        Button("Copy Thumbnail") { model.copyThumbnail() }
+            .disabled(model.image == nil)
+        Picker("Thumbnail Size", selection: $model.thumbnailSize) {
+            ForEach(ThumbnailSize.allCases) { size in
+                Text("\(size.rawValue) pixels").tag(size)
+            }
+        }
     }
 }
 
@@ -89,11 +96,8 @@ struct ViewMenuContent: View {
                 Text(mode.title).tag(mode)
             }
         }
-        Picker("Reset Coordinates Centre (Non-Julia)", selection: $model.resetCenter) {
-            ForEach(ResetCenter.allCases) { center in
-                Text(center.title).tag(center)
-            }
-        }
+        Button("Resize Image to Display Area") { model.resizeImageToCanvas() }
+            .disabled(model.image == nil || model.isRendering)
         Toggle("Show Filename in Toolbar", isOn: $model.showLoadedDocumentName)
     }
 }
@@ -121,23 +125,18 @@ struct ZoomModeMenuContent: View {
 }
 
 struct ImageMenuContent: View {
-    var model: FractalModel
+    @Bindable var model: FractalModel
 
     var body: some View {
-        Button("Draw") { model.draw() }
-            .keyboardShortcut("d")
+        Button("Reset Coordinates") { model.resetCoordinates() }
+            .keyboardShortcut("0")
         Button("Randomise") { model.randomize() }
             .keyboardShortcut("r")
             .disabled(model.isRendering)
         Button("Randomise and Reset Coordinates") { model.randomize(resetView: true) }
             .keyboardShortcut("r", modifiers: [.command, .shift])
             .disabled(model.isRendering)
-        Toggle("Use Metal GPU Rendering", isOn: Binding(
-            get: { model.renderingBackend == .metal }, set: { model.setUseMetal($0) }
-        ))
-        .keyboardShortcut("m", modifiers: .command)
-        Button("Resize Image to Display Area") { model.resizeImageToCanvas() }
-            .disabled(model.image == nil || model.isRendering)
+        Divider()
         Button("Back") { model.goBack() }
             .keyboardShortcut("[")
             .disabled(!model.canGoBack)
@@ -163,10 +162,17 @@ struct ImageMenuContent: View {
         }
         Button("Clear Rectangle") { model.selection = nil }
             .disabled(model.selection == nil)
+        Divider()
         Toggle("Julia Mode", isOn: Binding(get: { model.parameters.juliaMode }, set: { model.setJuliaMode($0) }))
+            .keyboardShortcut("j", modifiers: .command)
+        Button("Reset Julia Coordinates") { model.resetJuliaCoordinates() }
         Toggle("Inside Out", isOn: Binding(get: { model.parameters.insideOut }, set: { model.setInsideOut($0) }))
-        Button("Reset Coordinates") { model.resetCoordinates() }
-            .keyboardShortcut("0")
+        Divider()
+        Picker("Non-Julia Reset Coordinates", selection: $model.resetCenter) {
+            ForEach(ResetCenter.allCases) { center in
+                Text(center.title).tag(center)
+            }
+        }
         Divider()
         // These change the coordinates fed to the formulas, as in the original; they do not turn the finished picture.
         ForEach([(1, "Rotate90"), (2, "Rotate90Mirror"), (3, "Mirror")], id: \.0) { flag, title in
@@ -181,6 +187,41 @@ struct ImageMenuContent: View {
                 model.setAntiAlias(k)
             }
         }
+        Divider()
+        Button("Pause") { model.pause() }
+            .disabled(!model.isRendering || model.isPausing || model.isPaused)
+        Button("Continue") { model.continueRender() }
+            .keyboardShortcut("d")
+            .disabled(model.isRendering && !model.isPaused)
+        Divider()
+        Toggle("Use Metal GPU Rendering", isOn: Binding(
+            get: { model.renderingBackend == .metal }, set: { model.setUseMetal($0) }
+        ))
+        .keyboardShortcut("m", modifiers: .command)
+   }
+}
+
+struct RandomiseSettingsView: View {
+    @Bindable var model: FractalModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Randomise Settings").font(.title2.bold())
+            Text("Choose which settings Randomise changes.")
+                .foregroundStyle(.secondary)
+            Toggle("View Centre and Scale", isOn: $model.randomiseOptions.view)
+            Toggle("Julia Mode", isOn: $model.randomiseOptions.juliaMode)
+            Toggle("Julia Coordinates", isOn: $model.randomiseOptions.juliaCoordinates)
+            Toggle("Inside Out", isOn: $model.randomiseOptions.insideOut)
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(idealWidth: 420)
     }
 }
 
@@ -287,7 +328,9 @@ struct DialogsMenuContent: View {
             }
         }
         Divider()
+        Button("Randomise Settings…") { model.showingRandomiseSettings = true }
         Button("Saved Settings…") { model.showingSavedSettings = true }
+        Button("Reset to Initial Defaults…") { model.showingResetDefaultsConfirmation = true }
     }
 }
 

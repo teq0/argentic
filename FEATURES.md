@@ -42,7 +42,7 @@ Switching display mode does not render again, change output resolution or comple
 Choose **View → Show Filename in Toolbar** to show or hide the current document
 name. It is enabled by default and the preference is remembered.
 
-Choose **Image → Resize Image to Display Area** to change the rendered image's
+Choose **View → Resize Image to Display Area** to change the rendered image's
 actual pixel dimensions to the largest size that fits the current display area
 at the device's backing resolution. The current aspect ratio is preserved and
 the image is rendered again. This differs from **Fit to Window**, which only
@@ -57,7 +57,7 @@ Most modern Apple devices have a GPU that can greatly speed up fractal rendering
 - **On** (default): Metal compute kernels run iteration, orbit reduction and colouring on the GPU using single precision.
 - **Off**: multiple CPU workers perform software rendering and colouring using double precision. No Metal device is required for this backend.
 
-Both backends support the formula/render catalog, recolouring, anti-aliasing, progressive display and Abort. Switching preserves parameters and zoom history. Remember the choice by enabling **Rendering Backend** in Saved Settings.
+Both backends support the formula/render catalog, recolouring, anti-aliasing, progressive display and Pause/Continue. Switching preserves parameters and zoom history. Remember the choice by enabling **Rendering Backend** in Saved Settings.
 
 CPU rendering is generally slower, but double precision allows deeper zooms before adjacent pixels become numerically indistinguishable. The backends can produce different results in chaotic or numerically sensitive regions; they are not guaranteed to produce identical pixels.
 
@@ -105,12 +105,12 @@ Formula **0** is **Nova/Newton variation (sin/log/tan)**, not the classic Mandel
 
 ## Toolbar and status bar
 
-### Draw, Abort, Back and Reset
+### Continue, Pause, Back and Reset
 
-- **Draw** (play icon) renders the current parameters. It is disabled while rendering.
-- **Abort** (stop icon) cancels the current render. It is enabled only while rendering; any bands already displayed remain visible.
+- **Continue** (play icon, **Command–D**) resumes a paused render or starts a new render of the current parameters when none is active.
+- **Pause** (pause icon) pauses rendering after the current band finishes. Progress and completed bands are retained until Continue resumes the same render. Starting a different render discards the paused work. Both controls are also available in the **Image** menu. Press **Space** to toggle Pause/Continue when the main window is active; text fields and dialogs keep their normal Space behaviour. On iOS with a hardware keyboard, the image must have keyboard focus.
 - **Back** (left chevron) restores the previous zoom coordinates exactly and renders them again. It steps through zoom history, rather than estimating an inverse zoom.
-- **Reset Coordinates** (home icon) returns to the standard full complex-plane view for the current Julia/non-Julia mode and enables aspect fitting. It clears zoom history; it does not reset the formula, colours or image size. To reload the exact starting example and its view, choose **Examples → Example 1** instead. **View → Reset Coordinates Centre (Non-Julia)** chooses (−0.5, 0), the default, or (0, 0) for non-Julia resets. The default covers the Mandelbrot set, which extends further left (−2) than right (0.25). Julia resets remain centred at (0, 0). The choice takes effect on the next reset and is remembered with **Zoom Controls** in Saved Settings.
+- **Reset Coordinates** (home icon) returns to the standard full complex-plane view for the current Julia/non-Julia mode and enables aspect fitting. It clears zoom history; it does not reset the formula, colours or image size. To reload the exact starting example and its view, choose **Examples → Example 1** instead. Non-Julia resets default to the **Symmetric** view centred at (0, 0). **Image → Non-Julia Reset Coordinates** can instead choose **Classic Mandelbrot**, centred at (−0.5, 0) to cover the Mandelbrot set, which extends further left (−2) than right (0.25). Julia resets always use the symmetric view. The choice takes effect on the next reset and is remembered with **Zoom Controls** in Saved Settings.
 
 Back is disabled while rendering or when there is no previous zoom. Click zooms, rectangle zooms, small zoom steps and sideways pans all enter the same Back history.
 
@@ -121,7 +121,7 @@ Back is disabled while rendering or when there is no previous zoom. Click zooms,
 - The **Zoom mode** menu groups **Zoom In** and **Zoom Out** under **Zoom In/Out**, with **Select Rectangle** in a separate section. Checkmarks show the active tool; the toolbar icon reflects the selected click direction or Rectangle mode.
 - Choosing **Zoom In** or **Zoom Out** switches to click/tap mode and sets the direction for picture clicks. It is a persistent tool choice, not a one-step zoom action. There is no separate zoom-out toolbar toggle.
 - **Zoom to Selection** appears in Rectangle mode.
-- **Julia Sets** (J icon) toggles Julia mode and renders again. Its tooltip explains the action; the Julia constant is edited in **Controls → Fractal**.
+- **Julia Sets** (J icon, **Command–J**) toggles Julia mode and renders again. Its tooltip explains the action; the Julia constant is edited in **Controls → Fractal**.
 - **Controls** shows or hides the inspector.
 
 The status bar shows rendering progress or a warning. Otherwise it shows the selected CPU/Metal backend, image dimensions and the complex-plane bounds of the rendered view. An image may appear progressively in bands during rendering.
@@ -135,7 +135,7 @@ Choose **Image → Click Zoom Behaviour** to control the clicked point:
 - **Centre Clicked Point** (default) puts it at the centre of the next image.
 - **Keep Clicked Point in Place** keeps it at the same relative position in the next image. It does not move the point to the centre.
 
-This preference applies to both click zoom-in and click zoom-out. Zoom requests are ignored while rendering; wait for completion or use Abort first.
+This preference applies to both click zoom-in and click zoom-out. Zoom requests are ignored while rendering or paused; continue a paused render and wait for completion first.
 
 ## Small zoom steps
 
@@ -161,9 +161,11 @@ History is cleared when you reset coordinates, change Julia mode through the men
 
 ## Formulas, render methods and transforms
 
-Choose **Image → Randomise** (**Command–R**) to explore a random formula, compatible render, colour blend and RGB order, and a random view centre and scale. The result is rendered immediately; some combinations may produce blank or uninteresting images. Image size, anti-aliasing, rendering backend and other controls are retained. Randomising clears Back history and the current rectangle selection, so save the current image or settings first if you want to keep them.
+Choose **Image → Randomise** (**Command–R**) to explore a random formula, compatible render, colour blend and RGB order, with Coordinates set to Normal or Rotate90. By default, the view centre and scale and Inside Out are also randomised. Optionally, Julia mode can be randomly switched on or off, and Julia X and Y can be independently chosen between −2 and 2, even when Julia mode is off. The result is rendered immediately; some combinations may produce blank or uninteresting images. Image size, anti-aliasing, rendering backend and other controls are retained. Randomising clears Back history and the current rectangle selection, so save the current image or settings first if you want to keep them.
 
-Choose **Image → Randomise and Reset Coordinates** (**Shift–Command–R**) to randomise the same settings but use the Reset Coordinates view instead of a random view.
+Choose **Image → Randomise and Reset Coordinates** (**Shift–Command–R**) to randomise the same settings but use the Reset Coordinates view for the newly selected Julia mode instead of a random view.
+
+Choose **Dialogs → Randomise Settings…** to open a dialog and choose whether to randomise the view centre and scale, Julia mode, Julia coordinates and Inside Out. View and Inside Out are enabled by default; Julia mode and coordinates are disabled by default. Unchecked settings remain unchanged. The settings are remembered between launches independently of the Saved Settings groups. **Randomise and Reset Coordinates** always resets the view, even when view randomisation is unchecked.
 
 ### Formula
 
@@ -204,7 +206,7 @@ Open **Controls → Colour** or **Dialogs → Colour**. Most colour changes reco
 - **Offset** shifts each channel's colour control value. Its visual effect depends on the blend.
 - **Reset Colours** restores the channel controls and Render scale to defaults; it does not reset the selected Blend or RGB order.
 
-Each channel group has separate Red, Green and Blue sliders. Changes made during rendering are applied when the render finishes. A picture opened from disk must be rendered with Draw before its field can be recoloured; loading settings alone does not reconstruct the field.
+Each channel group has separate Red, Green and Blue sliders. Changes made during rendering are applied when the render finishes. A picture opened from disk must be rendered with Continue before its field can be recoloured; loading settings alone does not reconstruct the field.
 
 ## Fractal parameters and Julia mode
 
@@ -215,6 +217,7 @@ Open **Controls → Fractal** or **Dialogs → Fractal** to edit:
 - **Scale factor**: a parameter used by several render methods and Lyapunov maps.
 - **Lyapunov Map, Derivative and Mapping**.
 - **Julia mode**, **Julia X** and **Julia Y**: Julia mode uses the chosen complex constant rather than deriving it from each pixel.
+- **Image → Reset Julia Coordinates** restores Julia X and Y to their defaults (−0.7, 0.27015) and redraws without changing the view or Julia mode.
 - **Inside out**: changes the starting coordinates through the formula's inversion behaviour.
 - **Coordinates**: Normal, Rotate90, Rotate90Mirror or Mirror.
 - **X min, X max, Y min, Y max**: the requested complex-plane bounds, not screen/window coordinates.
@@ -241,9 +244,9 @@ Recent Files**. Bundled Examples and images saved directly to Photos are not
 included because they are not user files chosen through the file exporters.
 
 - A picture is displayed as saved; opening it does not immediately recompute the fractal.
-- A PNG/JPEG exported by Argentic can restore parameters from its embedded metadata. You can zoom it immediately, or use Draw to reconstruct its field for recolouring.
+- A PNG/JPEG exported by Argentic can restore parameters from its embedded metadata. You can zoom it immediately, or use Continue to reconstruct its field for recolouring.
 - A parameter file opened on its own is rendered immediately.
-- An image without settings can be viewed and exported, but cannot be zoomed as a fractal. Draw replaces it with a render of the current parameters.
+- An image without settings can be viewed and exported, but cannot be zoomed as a fractal. Continue replaces it with a render of the current parameters.
 - The toolbar shows the name of an opened or saved file, or a preset chosen from the Examples menu, when **Show Filename in Toolbar** is enabled. Filenames omit their extension, while the automatic startup Example 1 has no document name. A superscript asterisk indicates that its image settings or displayed render have changed since it was loaded or last saved.
 
 When opening an image, settings take priority in this order:
@@ -256,11 +259,13 @@ Sandbox permissions can prevent automatic access to neighbouring files. Select t
 
 ## Saving pictures and fractal settings
 
-### Copy Image
+### Copy Image and Copy Thumbnail
 
 **Edit → Copy Image** (**Command–C**) copies the current full-resolution picture to the clipboard, independent of display scaling or scroll position. On iOS use **Menu → Edit → Copy Image**. You can paste it into another application. The command is disabled until an image is available; while rendering, it copies the current partial picture. PNG is supplied, plus TIFF on macOS for compatibility. Receiving applications may discard embedded metadata.
 
-Copy Image is the app's only Edit-menu command. The default text-editing and Undo/Redo menu entries are not provided; use Back for zoom history.
+**Edit → Copy Thumbnail** copies a resized version of the current picture. Choose **Edit → Thumbnail Size** to set its longest edge to **128, 256 (default), 512 or 1024 pixels**. The other dimension is scaled to preserve the picture's proportions; smaller images are enlarged. The thumbnail contains pixels only, without fractal settings. As with Copy Image, it copies the current partial picture if rendering is in progress.
+
+The default text-editing and Undo/Redo menu entries are not provided; use Back for zoom history.
 
 ### Pictures
 
@@ -300,7 +305,7 @@ Choose **Dialogs → Saved Settings…**, or **Argentic → Settings…** on mac
 - **View Coordinates**: complex-plane bounds and aspect fitting.
 - **Inspector**: visibility and selected panel.
 - **Image Display**: Fit to Window or Actual Pixels (100%).
-- **Export Format**: the last chosen image export format.
+- **Export Format and Thumbnail Size**: the last chosen image export format and clipboard thumbnail size.
 - **Full-Screen State** (macOS only): the main fractal window's native full-screen/windowed state. It is selected by default on first run; disable it to stop restoring the state on the next launch.
 
 On first run, all available groups are selected by default. Existing saved group selections are preserved. Unchecked groups use built-in defaults at the next launch; unchecking a group does not change the current image or controls. Selected settings are checkpointed as they change and when the app closes or enters the background, including on iOS where an exit notification is not guaranteed.
@@ -310,6 +315,8 @@ Images, Back history, rectangle selections and open export/import dialogs are no
 ### Clearing saved defaults
 
 To stop restoring selected settings without deleting preferences, choose **Select None** in Saved Settings and **Save**, then quit and relaunch. The app will use the Example 1 startup parameters and default app controls. This retains the choice not to save any groups; it is not a complete first-run reset.
+
+To immediately restore initial settings and redraw the starting image, choose **Argentic → Reset to Initial Defaults…** on macOS, or **Dialogs → Reset to Initial Defaults…** on either platform, and confirm the warning. This replaces the current image and settings, clears zoom history and the current selection, restores the default Saved Settings selections, and returns the macOS window to windowed mode. Recent files and files on disk are kept.
 
 ## Full screen and keyboard shortcuts
 
@@ -332,7 +339,9 @@ The app's keyboard shortcuts include:
 
 - **Command–O**: Open Picture or Parameters.
 - **Command–C**: Copy Image.
-- **Command–D**: Draw.
+- **Command–D**: Continue a paused render or draw the current parameters.
+- **Command–J**: Toggle Julia mode.
+- **Space**: Pause or continue rendering (when not editing text or using a dialog).
 - **Command–R**: Randomise.
 - **Shift–Command–R**: Randomise and reset coordinates.
 - **Command–M**: Toggle Metal GPU rendering on/off. On macOS this replaces the usual Minimize shortcut; Minimize remains available in the Window menu.

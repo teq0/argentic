@@ -30,6 +30,14 @@ run = "bash app/Tools/tag_release.sh"
 description = "Delete a release tag locally and from origin (e.g. -- v0.1.0)"
 run = "bash app/Tools/delete_tag.sh"
 
+[tasks.release-notes]
+description = "Preview GitHub Release notes from versioned fragments (e.g. -- v0.6.0)"
+run = "python3 -I app/Tools/release_notes.py"
+
+[tasks.test-release-notes]
+description = "Test release-note generation"
+run = "python3 -I -B -m unittest discover -s app/Tools -p test_release_notes.py"
+
 [tasks.test]
 description = "Run ArgenticCore package tests"
 run = "swift test --package-path app"

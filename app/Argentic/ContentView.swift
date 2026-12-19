@@ -17,6 +17,13 @@ struct ContentView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { StatusBar(model: model, magnification: imageMagnification) }
             .toolbar { toolbarContent }
             .sheet(isPresented: $model.showingSavedSettings) { SavedSettingsView(model: model) }
+            .sheet(isPresented: $model.showingRandomiseSettings) { RandomiseSettingsView(model: model) }
+            .alert("Reset to Initial Defaults?", isPresented: $model.showingResetDefaultsConfirmation) {
+                Button("Cancel", role: .cancel) {}
+                Button("Reset", role: .destructive) { model.resetToInitialDefaults() }
+            } message: {
+                Text("This replaces the current image and settings with their initial defaults. Recent files are kept.")
+            }
             #if os(iOS)
             .sheet(isPresented: $model.showingHelp) { HelpView() }
             #endif
@@ -61,6 +68,7 @@ struct ContentView: View {
             }
             #if os(macOS)
             .background(FullScreenWindowObserver(model: model).allowsHitTesting(false))
+            .background(SpaceBarWindowObserver(model: model).allowsHitTesting(false))
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                 model.saveSettings()
             }
@@ -85,12 +93,12 @@ struct ContentView: View {
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button { model.draw() } label: { Label("Draw", systemImage: "play.fill") }
-                .disabled(model.isRendering)
-                .help("Draw — render the current fractal (⌘D)")
-            Button { model.abort() } label: { Label("Abort", systemImage: "stop.fill") }
-                .disabled(!model.isRendering)
-                .help("Abort — stop rendering and keep the partial image")
+            Button { model.continueRender() } label: { Label("Continue", systemImage: "play.fill") }
+                .disabled(model.isRendering && !model.isPaused)
+                .help("Continue — resume a paused render or render the current fractal (⌘D)")
+            Button { model.pause() } label: { Label("Pause", systemImage: "pause.fill") }
+                .disabled(!model.isRendering || model.isPausing || model.isPaused)
+                .help("Pause — pause rendering after the current band finishes")
             Button { model.goBack() } label: { Label("Back", systemImage: "chevron.left") }
                 .disabled(!model.canGoBack)
                 .help("Back — restore the previous zoom exactly (⌘[)")
@@ -141,8 +149,8 @@ struct ContentView: View {
                 Label("Julia Sets", systemImage: "j.square")
             }
             .help(model.parameters.juliaMode
-                ? "Julia Sets — turn off Julia mode and return to non-Julia rendering"
-                : "Julia Sets — turn on Julia mode and reset its view. Set Julia X/Y in Controls → Fractal")
+                ? "Julia Sets — turn off Julia mode and return to non-Julia rendering (⌘J)"
+                : "Julia Sets — turn on Julia mode and reset its view (⌘J). Set Julia X/Y in Controls → Fractal")
 
             #if os(iOS)
             Menu { AllMenusContent(model: model) } label: { Label("Menu", systemImage: "line.3.horizontal") }
@@ -165,6 +173,8 @@ private struct StatusBar: View {
         HStack(spacing: 12) {
             if model.isRendering {
                 ProgressView(value: model.progress).frame(width: 120)
+                if model.isPausing { Text("Pausing…") }
+                if model.isPaused { Text("Paused") }
             }
             if let message = model.message {
                 Text(message).foregroundStyle(.orange)
@@ -188,6 +198,64 @@ private struct StatusBar: View {
         .background(.bar)
     }
 }
+
+#if os(macOS)
+struct SpaceBarWindowObserver: NSViewRepresentable {
+    var model: FractalModel
+
+    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+
+    func makeNSView(context: Context) -> FullScreenWindowObserver.WindowProbe {
+        let view = FullScreenWindowObserver.WindowProbe()
+        view.windowChanged = { [weak coordinator = context.coordinator] window in
+            coordinator?.window = window
+        }
+        context.coordinator.install()
+        return view
+    }
+
+    func updateNSView(_ view: FullScreenWindowObserver.WindowProbe, context: Context) {
+        context.coordinator.window = view.window
+    }
+
+    static func dismantleNSView(_ view: FullScreenWindowObserver.WindowProbe, coordinator: Coordinator) {
+        coordinator.uninstall()
+    }
+
+    @MainActor
+    final class Coordinator {
+        private let model: FractalModel
+        weak var window: NSWindow?
+        private var monitor: Any?
+
+        init(model: FractalModel) { self.model = model }
+
+        func install() {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                let handled = MainActor.assumeIsolated { self?.handle(event) ?? false }
+                return handled ? nil : event
+            }
+        }
+
+        func uninstall() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            window = nil
+        }
+
+        func handle(_ event: NSEvent) -> Bool {
+            guard let window, window.isKeyWindow, event.windowNumber == window.windowNumber,
+                  window.attachedSheet == nil,
+                  event.charactersIgnoringModifiers == " ",
+                  event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+                  !(window.firstResponder is NSTextView),
+                  !(window.firstResponder is NSControl) else { return false }
+            if !event.isARepeat { model.toggleRenderPause() }
+            return true
+        }
+    }
+}
+#endif
 
 private struct ImageMagnificationPreferenceKey: PreferenceKey {
     static let defaultValue: CGFloat? = nil
@@ -217,6 +285,7 @@ private struct FractalCanvas: View {
                             ScrollView([.horizontal, .vertical]) {
                                 picture(image, layout: layout)
                             }
+
                             .defaultScrollAnchor(.center)
                             .scrollIndicators(.automatic)
                             #if os(iOS)
@@ -246,6 +315,14 @@ private struct FractalCanvas: View {
                 await model.drawInitialImageAfterLayoutSettles(availableSize: metrics.size, displayScale: metrics.displayScale)
             }
         }
+        #if os(iOS)
+        .focusable()
+        .onKeyPress(.space, phases: .down) { press in
+            guard press.modifiers.isEmpty else { return .ignored }
+            model.toggleRenderPause()
+            return .handled
+        }
+        #endif
     }
 
     private func picture(_ image: CGImage, layout: ImageDisplayLayout) -> some View {

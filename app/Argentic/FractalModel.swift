@@ -20,21 +20,29 @@ enum SmallZoomStep: Int, CaseIterable, Identifiable, Codable {
     var factor: Double { 1 + Double(rawValue) / 100 }
 }
 
+struct RandomiseOptions {
+    var view = true
+    var juliaMode = false
+    var juliaCoordinates = false
+    var insideOut = true
+}
+
 enum ResetCenter: String, CaseIterable, Identifiable, Codable {
-    case mandelbrot, origin
+    case symmetric = "origin"
+    case classicMandelbrot = "mandelbrot"
 
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .mandelbrot: return "−0.5, 0"
-        case .origin: return "0, 0"
+        case .symmetric: return "Symmetric"
+        case .classicMandelbrot: return "Classic Mandelbrot"
         }
     }
 
     var viewport: Viewport {
         switch self {
-        case .mandelbrot: return .default
-        case .origin: return Viewport(xMin: -2, xMax: 2, yMin: -1.5, yMax: 1.5)
+        case .symmetric: return Viewport(xMin: -2, xMax: 2, yMin: -1.5, yMax: 1.5)
+        case .classicMandelbrot: return .default
         }
     }
 }
@@ -79,6 +87,15 @@ enum ImageFormat: String, CaseIterable, Identifiable, Codable {
     var supportsSettings: Bool { self != .bmp }
 }
 
+enum ThumbnailSize: Int, CaseIterable, Identifiable, Codable {
+    case small = 128
+    case medium = 256
+    case large = 512
+    case extraLarge = 1024
+
+    var id: Int { rawValue }
+}
+
 enum InspectorTab: String, CaseIterable, Identifiable, Codable {
     case color = "Colour"
     case fractal = "Fractal"
@@ -121,13 +138,16 @@ final class FractalModel {
     }
     var image: CGImage?
     var isRendering = false
+    private(set) var isPausing = false
+    private(set) var isPaused = false
     var progress = 0.0
     var message: String?
 
     var zoomMode: ZoomMode = .click { didSet { saveSettings() } }
     var zoomOutOnClick = false { didSet { saveSettings() } }
     var smallZoomStep: SmallZoomStep = .five { didSet { saveSettings() } }
-    var resetCenter: ResetCenter = .mandelbrot { didSet { saveSettings() } }
+    var resetCenter: ResetCenter = .symmetric { didSet { saveSettings() } }
+    var randomiseOptions = RandomiseOptions() { didSet { saveSettings() } }
     var canZoom: Bool { !isRendering && image != nil && (current != nil || pictureHasParameters) }
     var clickZoomBehavior: ClickZoomBehavior = .defaultBehavior {
         didSet { saveSettings() }
@@ -149,15 +169,19 @@ final class FractalModel {
     var isFullScreen = false { didSet { if isFullScreen != oldValue { saveSettings() } } }
     /// The native window is authoritative when capturing settings, even if a notification was missed.
     @ObservationIgnored var fullScreenStateProvider: (() -> Bool?)?
+    @ObservationIgnored var resetFullScreen: (() -> Void)?
     var fullScreenStateForSaving: Bool { fullScreenStateProvider?() ?? isFullScreen }
     var inspectorTab: InspectorTab = .color { didSet { saveSettings() } }
     var showingSavedSettings = false
+    var showingRandomiseSettings = false
+    var showingResetDefaultsConfirmation = false
     var showingHelp = false
     var savedSettingGroups: Set<SavedSettingGroup> = SavedSettingGroup.defaultSelectedGroups { didSet { saveSettings() } }
     var customImageWidth = ExampleCatalog.startupParameters.width
     var customImageHeight = ExampleCatalog.startupParameters.height
     var showingImageExporter = false
     var imageFormat: ImageFormat = .png { didSet { saveSettings() } }
+    var thumbnailSize: ThumbnailSize = .medium { didSet { saveSettings() } }
     var imageExportData = Data()
     #if os(iOS)
     var isSavingToPhotos = false
@@ -182,6 +206,7 @@ final class FractalModel {
     /// Settings that produced the displayed pixels, rather than un-applied inspector edits.
     @ObservationIgnored private var imageParameters: FractalParameters?
     @ObservationIgnored private var token: CancelToken?
+    @ObservationIgnored private var pauseContinuation: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var colorBusy = false
     @ObservationIgnored private var colorDirty = false
     @ObservationIgnored private let colorQueue = DispatchQueue(label: "argentic.color", qos: .userInitiated)
@@ -195,6 +220,11 @@ final class FractalModel {
     private static let savedSettingsKey = "savedAppSettings"
     private static let showLoadedDocumentNameKey = "showLoadedDocumentName"
     private static let recentFilesKey = "recentFiles"
+    private static let randomiseViewKey = "randomiseView"
+    private static let randomiseJuliaKey = "randomiseJulia"
+    private static let randomiseJuliaModeKey = "randomiseJuliaMode"
+    private static let randomiseJuliaCoordinatesKey = "randomiseJuliaCoordinates"
+    private static let randomiseInsideOutKey = "randomiseInsideOut"
     #if os(macOS)
     private static let bookmarkCreationOptions: URL.BookmarkCreationOptions = .withSecurityScope
     private static let bookmarkResolutionOptions: URL.BookmarkResolutionOptions = .withSecurityScope
@@ -236,6 +266,11 @@ final class FractalModel {
         if let savedValue = defaults?.object(forKey: Self.showLoadedDocumentNameKey) as? Bool {
             showLoadedDocumentName = savedValue
         }
+        if let value = defaults?.object(forKey: Self.randomiseViewKey) as? Bool { randomiseOptions.view = value }
+        let legacyJuliaValue = defaults?.object(forKey: Self.randomiseJuliaKey) as? Bool
+        randomiseOptions.juliaMode = defaults?.object(forKey: Self.randomiseJuliaModeKey) as? Bool ?? legacyJuliaValue ?? false
+        randomiseOptions.juliaCoordinates = defaults?.object(forKey: Self.randomiseJuliaCoordinatesKey) as? Bool ?? legacyJuliaValue ?? false
+        if let value = defaults?.object(forKey: Self.randomiseInsideOutKey) as? Bool { randomiseOptions.insideOut = value }
         if let data = defaults?.data(forKey: Self.recentFilesKey),
            let saved = try? JSONDecoder().decode([RecentFile].self, from: data) {
             recentFiles = Array(saved.prefix(10))
@@ -261,6 +296,10 @@ final class FractalModel {
     func saveSettings() {
         guard let defaults else { return }
         defaults.set(showLoadedDocumentName, forKey: Self.showLoadedDocumentNameKey)
+        defaults.set(randomiseOptions.view, forKey: Self.randomiseViewKey)
+        defaults.set(randomiseOptions.juliaMode, forKey: Self.randomiseJuliaModeKey)
+        defaults.set(randomiseOptions.juliaCoordinates, forKey: Self.randomiseJuliaCoordinatesKey)
+        defaults.set(randomiseOptions.insideOut, forKey: Self.randomiseInsideOutKey)
         if let data = try? JSONEncoder().encode(recentFiles) {
             defaults.set(data, forKey: Self.recentFilesKey)
         }
@@ -269,6 +308,53 @@ final class FractalModel {
         if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: Self.savedSettingsKey) }
         // The legacy key must not resurrect an opted-out zoom preference.
         defaults.removeObject(forKey: Self.clickZoomBehaviorKey)
+    }
+
+    func resetToInitialDefaults() {
+        let initial = FractalModel(defaults: nil)
+        let storedDefaults = defaults
+        defaults = nil
+        abort()
+        zoomHistory.removeAll()
+        selection = nil
+        current = nil
+        image = nil
+        imageParameters = nil
+        pictureHasParameters = false
+        clearLoadedDocument()
+        parameters = initial.parameters
+        lastNonLyapunovFormula = initial.lastNonLyapunovFormula
+        lastNonLyapunovRender = initial.lastNonLyapunovRender
+        lastLyapunovMap = initial.lastLyapunovMap
+        zoomMode = initial.zoomMode
+        zoomOutOnClick = initial.zoomOutOnClick
+        smallZoomStep = initial.smallZoomStep
+        resetCenter = initial.resetCenter
+        clickZoomBehavior = initial.clickZoomBehavior
+        randomiseOptions = initial.randomiseOptions
+        showInspector = initial.showInspector
+        inspectorTab = initial.inspectorTab
+        imageDisplayMode = initial.imageDisplayMode
+        showLoadedDocumentName = initial.showLoadedDocumentName
+        imageFormat = initial.imageFormat
+        thumbnailSize = initial.thumbnailSize
+        renderingBackend = initial.renderingBackend
+        isFullScreen = initial.isFullScreen
+        savedSettingGroups = initial.savedSettingGroups
+        customImageWidth = initial.customImageWidth
+        customImageHeight = initial.customImageHeight
+        restoredImageSize = false
+        preparedInitialImage = false
+        resetFullScreen?()
+        storedDefaults?.removeObject(forKey: Self.randomiseJuliaKey)
+        defaults = storedDefaults
+        if let canvasAvailableSize {
+            drawInitialImage(availableSize: canvasAvailableSize, displayScale: canvasDisplayScale)
+        } else {
+            preparedInitialImage = true
+            draw()
+        }
+        saveSettings()
     }
 
     var imageSize: CGSize? {
@@ -351,6 +437,7 @@ final class FractalModel {
     private func startRender() {
         selection = nil
         token?.cancel()
+        releasePausedRender()
         let token = CancelToken()
         self.token = token
         let p = parameters
@@ -364,6 +451,7 @@ final class FractalModel {
                 await MainActor.run {
                     guard model.token === token else { return }
                     model.isRendering = false
+                    model.isPausing = false
                     model.message = backend == .metal
                         ? "Metal is not available, or the image is too large for GPU memory. Try disabling Use Metal GPU Rendering in the Image menu."
                         : "The image is too large for CPU memory."
@@ -381,6 +469,7 @@ final class FractalModel {
             var done = 0
             var finished = true
             while done < img.height {
+                guard await model.waitIfPaused(token: token) else { finished = false; break }
                 let rows = done..<min(img.height, done + band)
                 guard img.compute(rows: rows, cancel: token) else { finished = false; break }
                 img.colorize(rows: rows, with: p)
@@ -402,6 +491,7 @@ final class FractalModel {
             await MainActor.run {
                 guard model.token === token else { return }
                 model.isRendering = false
+                model.isPausing = false
                 if completed { model.progress = 1 }
                 if let failure, !completed { model.message = failure }
                 model.recolor()
@@ -409,9 +499,49 @@ final class FractalModel {
         }
     }
 
+    func pause() {
+        guard isRendering, token != nil, !isPausing, !isPaused else { return }
+        isPausing = true
+    }
+
+    func continueRender() {
+        if isPaused {
+            releasePausedRender()
+        } else if !isRendering {
+            draw()
+        }
+    }
+
+    func toggleRenderPause() {
+        if isPaused || !isRendering {
+            continueRender()
+        } else {
+            pause()
+        }
+    }
+
+    private func waitIfPaused(token: CancelToken) async -> Bool {
+        guard self.token === token else { return false }
+        if isPausing {
+            isPausing = false
+            isPaused = true
+            await withCheckedContinuation { pauseContinuation = $0 }
+        }
+        return self.token === token
+    }
+
+    private func releasePausedRender() {
+        isPausing = false
+        isPaused = false
+        let continuation = pauseContinuation
+        pauseContinuation = nil
+        continuation?.resume()
+    }
+
     func abort() {
         token?.cancel()
         token = nil
+        releasePausedRender()
         isRendering = false
     }
 
@@ -463,17 +593,28 @@ final class FractalModel {
             message = "No compatible render or colour options are available to randomise."
             return
         }
-        let x = Double.random(in: -2...2, using: &generator)
-        let y = Double.random(in: -2...2, using: &generator)
-        let width = pow(2, Double.random(in: -2...2, using: &generator))
-        let height = width * 0.75
         var p = parameters
+        if randomiseOptions.view {
+            let x = Double.random(in: -2...2, using: &generator)
+            let y = Double.random(in: -2...2, using: &generator)
+            let width = pow(2, Double.random(in: -2...2, using: &generator))
+            let height = width * 0.75
+            p.viewport = Viewport(xMin: x - width / 2, xMax: x + width / 2,
+                                  yMin: y - height / 2, yMax: y + height / 2)
+        }
         p.formula = formula
         p.render = render
         p.blend = blend
         p.rgbOrder = rgbOrder
-        p.viewport = Viewport(xMin: x - width / 2, xMax: x + width / 2,
-                              yMin: y - height / 2, yMax: y + height / 2)
+        p.coordinateFlag = Int.random(in: 0...1, using: &generator)
+        if randomiseOptions.juliaMode {
+            p.juliaMode = Bool.random(using: &generator)
+        }
+        if randomiseOptions.juliaCoordinates {
+            p.juliaX = Double.random(in: -2...2, using: &generator)
+            p.juliaY = Double.random(in: -2...2, using: &generator)
+        }
+        if randomiseOptions.insideOut { p.insideOut = Bool.random(using: &generator) }
         if resetView {
             p.fitAspect = true
             p.viewport = resetViewport(juliaMode: p.juliaMode)
@@ -610,8 +751,17 @@ final class FractalModel {
         draw()
     }
 
+    func resetJuliaCoordinates() {
+        let defaults = FractalParameters()
+        var p = parameters
+        p.juliaX = defaults.juliaX
+        p.juliaY = defaults.juliaY
+        parameters = p
+        draw()
+    }
+
     private func resetViewport(juliaMode: Bool) -> Viewport {
-        juliaMode ? ResetCenter.origin.viewport : resetCenter.viewport
+        juliaMode ? ResetCenter.symmetric.viewport : resetCenter.viewport
     }
 
     func setSize(width: Int, height: Int) {
@@ -825,7 +975,7 @@ final class FractalModel {
     }
 
     /// Opens any mix of picture, Sterling .loo and JSON files. A picture is shown as it is; parameters, whether they
-    /// come from embedded metadata, a .loo or JSON picked with it, or a .loo next to it, are loaded so that Draw
+    /// come from embedded metadata, a .loo or JSON picked with it, or a .loo next to it, are loaded so that Continue
     /// re-renders it. Parameters alone are drawn straight away.
     func open(urls: [URL]) {
         var accessed: [URL] = []
@@ -918,9 +1068,9 @@ final class FractalModel {
             if loadedParameters != nil {
                 message = (usingEmbedded ? "Loaded the picture and its embedded settings. " :
                     foundBeside ? "Loaded the picture and the parameter file beside it. " : "Loaded the picture and its parameters. ")
-                    + "Press Draw to render it again."
+                    + "Press Continue to render it again."
             } else {
-                message = "Loaded a picture with no parameters (pick its .loo file together with it, or use File > Open on the .loo). Draw replaces it."
+                message = "Loaded a picture with no parameters (pick its .loo file together with it, or use File > Open on the .loo). Continue replaces it."
             }
         } else if loadedParameters != nil {
             message = nil

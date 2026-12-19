@@ -73,6 +73,58 @@ final class FullScreenWindowTests: XCTestCase {
     }
 
     @MainActor
+    func testResetDefaultsReturnsFullScreenWindowToWindowed() async {
+        let model = FractalModel(defaults: nil)
+        model.isFullScreen = true
+        let window = window()
+        window.visibleForTesting = true
+        window.fullScreenForTesting = true
+        let coordinator = FullScreenWindowObserver.Coordinator(model: model, restoreDelay: .milliseconds(1))
+        coordinator.attach(to: window)
+        defer { model.abort(); coordinator.detach() }
+        let toggled = expectation(description: "Exit native full screen after reset")
+        window.didToggle = { toggled.fulfill() }
+
+        model.resetToInitialDefaults()
+        XCTAssertFalse(model.isFullScreen)
+        XCTAssertFalse(model.fullScreenStateForSaving)
+        await fulfillment(of: [toggled], timeout: 2)
+        window.fullScreenForTesting = false
+        NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: window)
+        XCTAssertFalse(model.isFullScreen)
+        XCTAssertFalse(model.fullScreenStateForSaving)
+    }
+
+    @MainActor
+    func testResetDuringFullScreenEntryKeepsWindowedPreference() async throws {
+        let suite = "ArgenticFullScreenTests.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = FractalModel(defaults: defaults)
+        let window = window()
+        window.visibleForTesting = true
+        let coordinator = FullScreenWindowObserver.Coordinator(model: model, restoreDelay: .milliseconds(1))
+        coordinator.attach(to: window)
+        defer { model.abort(); coordinator.detach() }
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: window)
+
+        model.resetToInitialDefaults()
+        XCTAssertFalse(FractalModel(defaults: defaults).isFullScreen)
+        let toggled = expectation(description: "Exit after the in-flight full-screen entry")
+        window.didToggle = { toggled.fulfill() }
+        window.fullScreenForTesting = true
+        NotificationCenter.default.post(name: NSWindow.didEnterFullScreenNotification, object: window)
+        XCTAssertFalse(model.fullScreenStateForSaving)
+        model.saveSettings()
+        XCTAssertFalse(FractalModel(defaults: defaults).isFullScreen)
+        await fulfillment(of: [toggled], timeout: 2)
+        window.fullScreenForTesting = false
+        NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: window)
+        XCTAssertFalse(model.isFullScreen)
+    }
+
+    @MainActor
     func testRestorationWaitsForVisibleWindowAndOnlyRunsOnce() async {
         let model = FractalModel(defaults: nil)
         model.isFullScreen = true
