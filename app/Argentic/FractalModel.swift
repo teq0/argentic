@@ -620,6 +620,7 @@ final class FractalModel {
             p.viewport = resetViewport(juliaMode: p.juliaMode)
         }
         zoomHistory.removeAll()
+        clearLoadedDocument()
         parameters = p
         draw()
     }
@@ -745,7 +746,9 @@ final class FractalModel {
     }
 
     func resetCoordinates() {
-        zoomHistory.removeAll()
+        if image != nil, let imageParameters {
+            rememberZoom(imageParameters)
+        }
         parameters.fitAspect = true
         parameters.viewport = resetViewport(juliaMode: parameters.juliaMode)
         draw()
@@ -806,9 +809,9 @@ final class FractalModel {
 
     // MARK: Zooming
 
-    private func rememberZoom() {
+    private func rememberZoom(_ imageParameters: FractalParameters? = nil) {
         // Save the original bounds, not the aspect-fitted ones, so restoring them does not accumulate rounding.
-        let p = current?.parameters ?? parameters
+        let p = imageParameters ?? current?.parameters ?? parameters
         zoomHistory.append(ZoomState(viewport: p.viewport, fitAspect: p.fitAspect))
     }
 

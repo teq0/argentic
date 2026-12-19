@@ -272,6 +272,33 @@ final class FractalModelTests: XCTestCase {
     }
 
     @MainActor
+    func testRandomiseClearsDocumentNameButKeepsRecentFiles() async throws {
+        let model = try await renderedModel()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).loo")
+        try Data().write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        var generator = SeededRandomGenerator()
+
+        for resetView in [false, true] {
+            model.savedFile(at: url)
+            let recentFiles = model.recentFiles
+            XCTAssertEqual(model.loadedDocumentName, url.deletingPathExtension().lastPathComponent)
+            XCTAssertEqual(recentFiles.count, 1)
+            model.parameters.colors.offset[0] += 1
+            XCTAssertTrue(model.loadedDocumentIsModified)
+
+            model.randomize(resetView: resetView, using: &generator)
+            XCTAssertNil(model.loadedDocumentName)
+            XCTAssertFalse(model.loadedDocumentIsModified)
+            XCTAssertEqual(model.recentFiles, recentFiles)
+            try await waitForRender(model)
+            model.parameters.colors.offset[0] += 1
+            XCTAssertNil(model.loadedDocumentName)
+            XCTAssertFalse(model.loadedDocumentIsModified)
+        }
+    }
+
+    @MainActor
     func testRandomiseOptionsPreserveExcludedSettings() async throws {
         for mask in 0..<16 {
             let model = try await renderedModel()
@@ -532,14 +559,61 @@ final class FractalModelTests: XCTestCase {
     }
 
     @MainActor
-    func testResetAndJuliaModeClearHistory() async throws {
+    func testResetCoordinatesKeepsCurrentAndEarlierViewsInHistory() async throws {
         let model = try await renderedModel()
+        model.parameters.fitAspect = false
+        model.draw()
+        try await waitForRender(model)
+        let original = model.parameters.viewport
         model.zoom(atImagePoint: CGPoint(x: 9, y: 7), factor: 2)
         try await waitForRender(model)
+        let zoomed = model.parameters.viewport
+        model.resetCoordinates()
+        try await waitForRender(model)
+        XCTAssertTrue(model.canGoBack)
+        XCTAssertTrue(model.parameters.fitAspect)
+
+        model.goBack()
+        try await waitForRender(model)
+        XCTAssertEqual(model.parameters.viewport, zoomed)
+        XCTAssertFalse(model.parameters.fitAspect)
+        XCTAssertTrue(model.canGoBack)
+        model.goBack()
+        try await waitForRender(model)
+        XCTAssertEqual(model.parameters.viewport, original)
+        XCTAssertFalse(model.parameters.fitAspect)
+        XCTAssertFalse(model.canGoBack)
+    }
+
+    @MainActor
+    func testResetDuringRenderSavesDisplayedViewNotPendingParameters() async throws {
+        let model = try await renderedModel()
+        let displayed = model.parameters.viewport
+        model.parameters.viewport = displayed.zoomed(about: (x: 0, y: 0), factor: 4)
+        model.draw()
+        model.resetCoordinates()
+        try await waitForRender(model)
+        XCTAssertTrue(model.canGoBack)
+        model.goBack()
+        try await waitForRender(model)
+        XCTAssertEqual(model.parameters.viewport, displayed)
+        XCTAssertFalse(model.canGoBack)
+    }
+
+    @MainActor
+    func testResetWithoutAnImageDoesNotAddHistory() async throws {
+        let model = FractalModel(defaults: nil)
+        model.parameters.width = 32
+        model.parameters.height = 24
+        model.parameters.maxIterations = 8
         model.resetCoordinates()
         try await waitForRender(model)
         XCTAssertFalse(model.canGoBack)
+    }
 
+    @MainActor
+    func testJuliaModeClearsHistory() async throws {
+        let model = try await renderedModel()
         model.zoom(atImagePoint: CGPoint(x: 9, y: 7), factor: 2)
         try await waitForRender(model)
         model.setJuliaMode(true)
@@ -777,6 +851,12 @@ final class FractalModelTests: XCTestCase {
             XCTAssertTrue(reopened.pictureHasParameters)
             XCTAssertEqual(reopened.parameters, expected)
             XCTAssertFalse(reopened.isRendering, "Opening must preserve the saved picture")
+            reopened.resetCoordinates()
+            try await waitForRender(reopened)
+            XCTAssertTrue(reopened.canGoBack)
+            reopened.goBack()
+            try await waitForRender(reopened)
+            XCTAssertEqual(reopened.parameters, expected)
             reopened.zoom(atImagePoint: CGPoint(x: 9, y: 7), factor: 2)
             try await waitForRender(reopened)
             XCTAssertTrue(reopened.canGoBack)
@@ -819,6 +899,9 @@ final class FractalModelTests: XCTestCase {
         let png = try XCTUnwrap(reopened.imageData(as: .png))
         let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
         XCTAssertNil(ImageSettings.parameters(from: source))
+        reopened.resetCoordinates()
+        try await waitForRender(reopened)
+        XCTAssertFalse(reopened.canGoBack, "A picture without parameters cannot be restored by Back")
         reopened.draw()
         try await waitForRender(reopened)
         XCTAssertTrue(reopened.loadedDocumentIsModified)

@@ -6,7 +6,13 @@ This guide is also bundled with the app as offline Help. On macOS choose **Help 
 
 ### Getting started
 
-The main concept is that each pixel represents a point in a mathematical plane. The selected Formula repeatedly applies an equation to generate a sequence of values, called an orbit, until a stopping condition or the iteration limit is reached. The Render method extracts information from that orbit, for example how many iterations it took to escape, and the Colour settings turn those results into a pixel colour. Zoom in and out using picture clicks or the toolbar buttons to explore finer details. Try an example from the Examples menu, then change Render or Colour to see how the same formula can produce different images. Also try the different RGB options to switch the primary colours around.
+The main concept is that each pixel represents a point in a mathematical plane. The selected Formula repeatedly applies an equation to generate a sequence of values, called an orbit, until a stopping condition or the iteration limit is reached. The Render method extracts information from that orbit, for example how many iterations it took to escape, and the Colour settings turn those results into a pixel colour. Zoom in and out using picture clicks or the toolbar buttons to explore finer details.
+
+Have a look through the examples in the Examples menu to get an idea of just how varied the generated images can be, and try the randomise feature (Command-R) to see even more, or to quickly find a starting place for a new image. Although be warned that sometimes the random settings can generate an image that isn't particularly interesting. If it makes something kinda boring try zooming out (Command-up arrow) or Reset coordinates (Command-0), you might have just landed in a part of the image that doesn't have much detail. Or just press Command-R again!
+
+If you see an image that looks promising, try zooming in, or try changing the Render or Colour to see how the same formula can produce different images. Also try the different RGB options to switch the primary colours around.
+
+### The Basics
 
 Argentic works with one image at a time. Save a rendered fractal as PNG or JPEG to include its settings, so you can reopen it and continue exploring. You can also save settings separately as an Argentic JSON file or a Sterling `.loo` file. Sterling compatibility is best effort, and `.loo` files do not preserve every Argentic setting.
 
@@ -161,7 +167,7 @@ History is cleared when you reset coordinates, change Julia mode through the men
 
 ## Formulas, render methods and transforms
 
-Choose **Image → Randomise** (**Command–R**) to explore a random formula, compatible render, colour blend and RGB order, with Coordinates set to Normal or Rotate90. By default, the view centre and scale and Inside Out are also randomised. Optionally, Julia mode can be randomly switched on or off, and Julia X and Y can be independently chosen between −2 and 2, even when Julia mode is off. The result is rendered immediately; some combinations may produce blank or uninteresting images. Image size, anti-aliasing, rendering backend and other controls are retained. Randomising clears Back history and the current rectangle selection, so save the current image or settings first if you want to keep them.
+Choose **Image → Randomise** (**Command–R**) to explore a random formula, compatible render, colour blend and RGB order, with Coordinates set to Normal or Rotate90. By default, the view centre and scale and Inside Out are also randomised. Optionally, Julia mode can be randomly switched on or off, and Julia X and Y can be independently chosen between −2 and 2, even when Julia mode is off. The result is rendered immediately; some combinations may produce blank or uninteresting images. Image size, anti-aliasing, rendering backend and other controls are retained. Randomising clears the displayed filename, Back history and the current rectangle selection, so save the current image or settings first if you want to keep them. Recent files are retained.
 
 Choose **Image → Randomise and Reset Coordinates** (**Shift–Command–R**) to randomise the same settings but use the Reset Coordinates view for the newly selected Julia mode instead of a random view.
 
