@@ -104,6 +104,9 @@ struct ContentView: View {
                 .help("Back — restore the previous zoom exactly (⌘[)")
             Button { model.resetCoordinates() } label: { Label("Reset Coordinates", systemImage: "house") }
                 .help("Reset Coordinates — return to the standard full view (⌘0)")
+            Button { model.randomize() } label: { Label("Randomise", systemImage: "shuffle") }
+                .disabled(model.isRendering)
+                .help("Randomise — choose random formula, render and colour settings")
 
             Toggle(isOn: Binding(
                 get: { model.imageDisplayMode == .fitToWindow },
