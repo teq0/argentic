@@ -505,15 +505,12 @@ final class FractalModel {
     }
 
     func continueRender() {
-        if isPaused {
-            releasePausedRender()
-        } else if !isRendering {
-            draw()
-        }
+        guard isPaused else { return }
+        releasePausedRender()
     }
 
     func toggleRenderPause() {
-        if isPaused || !isRendering {
+        if isPaused {
             continueRender()
         } else {
             pause()
@@ -978,7 +975,7 @@ final class FractalModel {
     }
 
     /// Opens any mix of picture, Sterling .loo and JSON files. A picture is shown as it is; parameters, whether they
-    /// come from embedded metadata, a .loo or JSON picked with it, or a .loo next to it, are loaded so that Continue
+    /// come from embedded metadata, a .loo or JSON picked with it, or a .loo next to it, are loaded so that Draw
     /// re-renders it. Parameters alone are drawn straight away.
     func open(urls: [URL]) {
         var accessed: [URL] = []
@@ -1071,9 +1068,9 @@ final class FractalModel {
             if loadedParameters != nil {
                 message = (usingEmbedded ? "Loaded the picture and its embedded settings. " :
                     foundBeside ? "Loaded the picture and the parameter file beside it. " : "Loaded the picture and its parameters. ")
-                    + "Press Continue to render it again."
+                    + "Choose Image > Draw to render it again."
             } else {
-                message = "Loaded a picture with no parameters (pick its .loo file together with it, or use File > Open on the .loo). Continue replaces it."
+                message = "Loaded a picture with no parameters (pick its .loo file together with it, or use File > Open on the .loo). Image > Draw replaces it."
             }
         } else if loadedParameters != nil {
             message = nil

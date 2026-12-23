@@ -51,6 +51,8 @@ final class MetalShortcutTests: XCTestCase {
         XCTAssertFalse(window.firstResponder is NSControl)
         XCTAssertFalse(coordinator.handle(try space(modifiers: .command)))
         XCTAssertTrue(coordinator.handle(try space()))
+        XCTAssertFalse(model.isRendering)
+        model.draw()
         XCTAssertTrue(model.isRendering)
         XCTAssertTrue(coordinator.handle(try space()))
         XCTAssertTrue(model.isPausing)
@@ -63,6 +65,21 @@ final class MetalShortcutTests: XCTestCase {
         XCTAssertTrue(model.isPaused)
         XCTAssertTrue(coordinator.handle(try space()))
         XCTAssertFalse(model.isPaused)
+    }
+
+    @MainActor
+    func testContinueMenuIsDisabledAfterRenderCompletes() async throws {
+        let image = try XCTUnwrap(NSApp.mainMenu?.items.first { $0.title == "Image" }?.submenu)
+        let draw = try XCTUnwrap(image.items.first { $0.title == "Draw" })
+        let continueItem = try XCTUnwrap(image.items.first { $0.title == "Continue" })
+        let deadline = Date().addingTimeInterval(30)
+        repeat {
+            image.update()
+            if draw.isEnabled { break }
+            try await Task.sleep(for: .milliseconds(50))
+        } while Date() < deadline
+        XCTAssertTrue(draw.isEnabled, "Draw should become available after rendering completes")
+        XCTAssertFalse(continueItem.isEnabled)
     }
 
     @MainActor

@@ -113,7 +113,7 @@ Formula **0** is **Nova/Newton variation (sin/log/tan)**, not the classic Mandel
 
 ### Continue, Pause, Back and Reset
 
-- **Continue** (play icon, **Command–D**) resumes a paused render or starts a new render of the current parameters when none is active.
+- **Continue** (play icon, **Command–D**) resumes a paused render and is disabled otherwise. Choose **Image → Draw** to start a new render when none is active.
 - **Pause** (pause icon) pauses rendering after the current band finishes. Progress and completed bands are retained until Continue resumes the same render. Starting a different render discards the paused work. Both controls are also available in the **Image** menu. Press **Space** to toggle Pause/Continue when the main window is active; text fields and dialogs keep their normal Space behaviour. On iOS with a hardware keyboard, the image must have keyboard focus.
 - **Back** (left chevron) restores the previous zoom coordinates exactly and renders them again. It steps through zoom history, rather than estimating an inverse zoom.
 - **Reset Coordinates** (home icon) returns to the standard full complex-plane view for the current Julia/non-Julia mode and enables aspect fitting. It clears zoom history; it does not reset the formula, colours or image size. To reload the exact starting example and its view, choose **Examples → Example 1** instead. Non-Julia resets default to the **Symmetric** view centred at (0, 0). **Image → Non-Julia Reset Coordinates** can instead choose **Classic Mandelbrot**, centred at (−0.5, 0) to cover the Mandelbrot set, which extends further left (−2) than right (0.25). Julia resets always use the symmetric view. The choice takes effect on the next reset and is remembered with **Zoom Controls** in Saved Settings.
@@ -212,7 +212,7 @@ Open **Controls → Colour** or **Dialogs → Colour**. Most colour changes reco
 - **Offset** shifts each channel's colour control value. Its visual effect depends on the blend.
 - **Reset Colours** restores the channel controls and Render scale to defaults; it does not reset the selected Blend or RGB order.
 
-Each channel group has separate Red, Green and Blue sliders. Changes made during rendering are applied when the render finishes. A picture opened from disk must be rendered with Continue before its field can be recoloured; loading settings alone does not reconstruct the field.
+Each channel group has separate Red, Green and Blue sliders. Changes made during rendering are applied when the render finishes. A picture opened from disk must be rendered with **Image → Draw** before its field can be recoloured; loading settings alone does not reconstruct the field.
 
 ## Fractal parameters and Julia mode
 
@@ -250,9 +250,9 @@ Recent Files**. Bundled Examples and images saved directly to Photos are not
 included because they are not user files chosen through the file exporters.
 
 - A picture is displayed as saved; opening it does not immediately recompute the fractal.
-- A PNG/JPEG exported by Argentic can restore parameters from its embedded metadata. You can zoom it immediately, or use Continue to reconstruct its field for recolouring.
+- A PNG/JPEG exported by Argentic can restore parameters from its embedded metadata. You can zoom it immediately, or use **Image → Draw** to reconstruct its field for recolouring.
 - A parameter file opened on its own is rendered immediately.
-- An image without settings can be viewed and exported, but cannot be zoomed as a fractal. Continue replaces it with a render of the current parameters.
+- An image without settings can be viewed and exported, but cannot be zoomed as a fractal. **Image → Draw** replaces it with a render of the current parameters.
 - The toolbar shows the name of an opened or saved file, or a preset chosen from the Examples menu, when **Show Filename in Toolbar** is enabled. Filenames omit their extension, while the automatic startup Example 1 has no document name. A superscript asterisk indicates that its image settings or displayed render have changed since it was loaded or last saved.
 
 When opening an image, settings take priority in this order:
@@ -345,7 +345,7 @@ The app's keyboard shortcuts include:
 
 - **Command–O**: Open Picture or Parameters.
 - **Command–C**: Copy Image.
-- **Command–D**: Continue a paused render or draw the current parameters.
+- **Command–D**: Continue a paused render.
 - **Command–J**: Toggle Julia mode.
 - **Space**: Pause or continue rendering (when not editing text or using a dialog).
 - **Command–R**: Randomise.

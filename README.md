@@ -14,7 +14,7 @@ To clear Lyapunov rendering, choose **Render → Lyapunov → Clear** or **Clear
 
 ## Saving and reopening fractals
 
-PNG and JPEG exports embed Argentic's fractal settings in XMP metadata. Open the exported image to restore its settings and continue zooming, or press Continue to render it again. PNG is recommended for lossless images. Image editors and sharing services may strip metadata, so retain the original export.
+PNG and JPEG exports embed Argentic's fractal settings in XMP metadata. Open the exported image to restore its settings and continue zooming, or choose **Image → Draw** to render it again. PNG is recommended for lossless images. Image editors and sharing services may strip metadata, so retain the original export.
 
 **Edit → Copy Image** (**⌘C**, or **Menu → Edit** on iOS) copies the full-resolution current picture, not a screenshot of the scaled or scrolled view. **Edit → Copy Thumbnail** copies a resized picture using the selected **Thumbnail Size**. The unused standard text-editing entries are removed.
 

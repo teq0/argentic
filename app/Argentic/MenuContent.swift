@@ -188,11 +188,13 @@ struct ImageMenuContent: View {
             }
         }
         Divider()
+        Button("Draw") { model.draw() }
+            .disabled(model.isRendering)
         Button("Pause") { model.pause() }
             .disabled(!model.isRendering || model.isPausing || model.isPaused)
         Button("Continue") { model.continueRender() }
             .keyboardShortcut("d")
-            .disabled(model.isRendering && !model.isPaused)
+            .disabled(!model.isPaused)
         Divider()
         Toggle("Use Metal GPU Rendering", isOn: Binding(
             get: { model.renderingBackend == .metal }, set: { model.setUseMetal($0) }

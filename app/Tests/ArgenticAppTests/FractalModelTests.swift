@@ -100,6 +100,20 @@ final class FractalModelTests: XCTestCase {
     }
 
     @MainActor
+    func testContinueDoesNotStartANewRender() async throws {
+        let model = try await renderedModel()
+        XCTAssertEqual(model.progress, 1)
+        model.continueRender()
+        XCTAssertFalse(model.isRendering)
+        model.toggleRenderPause()
+        XCTAssertFalse(model.isRendering)
+        XCTAssertEqual(model.progress, 1)
+        model.draw()
+        XCTAssertTrue(model.isRendering)
+        try await waitForRender(model)
+    }
+
+    @MainActor
     func testAbortAndNewDrawDiscardPausedRender() async throws {
         let model = FractalModel(defaults: nil)
         model.renderingBackend = .cpu

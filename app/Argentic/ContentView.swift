@@ -94,8 +94,8 @@ struct ContentView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button { model.continueRender() } label: { Label("Continue", systemImage: "play.fill") }
-                .disabled(model.isRendering && !model.isPaused)
-                .help("Continue — resume a paused render or render the current fractal (⌘D)")
+                .disabled(!model.isPaused)
+                .help("Continue — resume a paused render (⌘D)")
             Button { model.pause() } label: { Label("Pause", systemImage: "pause.fill") }
                 .disabled(!model.isRendering || model.isPausing || model.isPaused)
                 .help("Pause — pause rendering after the current band finishes")
