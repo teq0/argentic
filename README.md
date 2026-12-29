@@ -6,6 +6,11 @@ The app works with one image at a time. Its macOS image window does not use tabs
 
 It has the advantage that on systems with a supported GPU it uses Metal Shading Language (MSL) to utilise the GPU for greatly improved performance, plus there are more configuration settings, and you can choose which preferences to save when the app exits.
 
+## Examples
+|![](./docs/assets/ex1.png)|![](./docs/assets/ex3.png)|
+|![](./docs/assets/ex5.png)|![](./docs/assets/ex18.png)|
+
+
 ## Help and features
 
 For a full guide to the controls and functionality, see [FEATURES.md](FEATURES.md), or open **Help → Argentic Help** in the macOS app (**Menu → Argentic Help** on iOS). In-app Help is bundled for offline use and supports searching topics and their contents.
