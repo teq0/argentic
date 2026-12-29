@@ -725,9 +725,31 @@ final class FractalModel {
         recolor()
     }
 
+    func stepBlend(up: Bool) {
+        let blends = Catalog.blendGroups.flatMap { Array($0.range) }
+        if let next = steppedValue(parameters.blend, in: blends, up: up) {
+            chooseBlend(next)
+        }
+    }
+
     func chooseRGBOrder(_ id: Int) {
         parameters.rgbOrder = id
         recolor()
+    }
+
+    func stepRGBOrder(up: Bool) {
+        let orders = Catalog.rgbOrders.indices.map { $0 + 1 }
+        if let next = steppedValue(parameters.rgbOrder, in: orders, up: up) {
+            chooseRGBOrder(next)
+        }
+    }
+
+    private func steppedValue(_ current: Int, in values: [Int], up: Bool) -> Int? {
+        guard !values.isEmpty else { return nil }
+        let index = values.firstIndex(of: current)
+        let next = index.map { ($0 + (up ? 1 : values.count - 1)) % values.count }
+            ?? (up ? 0 : values.count - 1)
+        return values[next]
     }
 
     func setJuliaMode(_ on: Bool) {

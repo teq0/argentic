@@ -4,6 +4,54 @@ import ImageIO
 @testable import Argentic
 
 final class FractalModelTests: XCTestCase {
+    @MainActor
+    func testStepBlendFollowsMenuOrderAndWraps() {
+        let model = FractalModel(defaults: nil)
+        let blends = Catalog.blendGroups.flatMap { Array($0.range) }
+        let original = model.parameters
+        model.chooseBlend(blends[0])
+
+        model.stepBlend(up: false)
+        XCTAssertEqual(model.parameters.blend, blends.last)
+        model.stepBlend(up: true)
+        XCTAssertEqual(model.parameters.blend, blends.first)
+        for blend in blends.dropFirst() {
+            model.stepBlend(up: true)
+            XCTAssertEqual(model.parameters.blend, blend)
+        }
+        for blend in blends.dropLast().reversed() {
+            model.stepBlend(up: false)
+            XCTAssertEqual(model.parameters.blend, blend)
+        }
+
+        model.parameters.blend = original.blend
+        XCTAssertEqual(model.parameters, original)
+    }
+
+    @MainActor
+    func testStepRGBOrderFollowsMenuOrderAndWraps() {
+        let model = FractalModel(defaults: nil)
+        let original = model.parameters
+        let orders = Array(1...Catalog.rgbOrders.count)
+        model.chooseRGBOrder(orders[0])
+
+        model.stepRGBOrder(up: false)
+        XCTAssertEqual(model.parameters.rgbOrder, orders.last)
+        model.stepRGBOrder(up: true)
+        XCTAssertEqual(model.parameters.rgbOrder, orders.first)
+        for order in orders.dropFirst() {
+            model.stepRGBOrder(up: true)
+            XCTAssertEqual(model.parameters.rgbOrder, order)
+        }
+        for order in orders.dropLast().reversed() {
+            model.stepRGBOrder(up: false)
+            XCTAssertEqual(model.parameters.rgbOrder, order)
+        }
+
+        model.parameters.rgbOrder = original.rgbOrder
+        XCTAssertEqual(model.parameters, original)
+    }
+
     private struct SeededRandomGenerator: RandomNumberGenerator {
         var state: UInt64 = 123456789
 

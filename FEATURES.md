@@ -182,7 +182,7 @@ The Formula menu contains 50 implemented Sterling2 formulas in the original numb
 
 The Render menu selects one of 32 methods that reduce a formula's orbit to the values used for colouring. These include iteration counts, orbit traps, statistical reductions, fractal-dimension variants, sine/gaussian variants and Lyapunov renders.
 
-The Render method is different from the **Render** scale slider in the Colour panel: the method changes the computed field; the slider only scales the values passed to colouring.
+The Render method is different from the **Colour scale** slider in the Colour panel: the method changes the computed field; the slider only scales the values passed to colouring.
 
 ### Lyapunov
 
@@ -204,14 +204,14 @@ Menu checkmarks identify the current choices. Grouped submenu titles show the ac
 
 Open **Controls → Colour** or **Dialogs → Colour**. Most colour changes recolour the stored field without recomputing the fractal's orbit.
 
-- **Blend** selects one of 26 colour-mixing methods, also available in the Colour menu.
-- **RGB order** selects one of six channel permutations.
-- **Render** scales the field values before colour mixing.
+- **Colour model** selects one of 26 colour-mixing methods, corresponding to the numbered choices in the Colour menu. The up and down buttons step through the models, wrapping at either end.
+- **RGB order** selects one of six channel permutations. The up and down buttons step through the orders, wrapping at either end.
+- **Colour scale** scales the field values before colour mixing.
 - **Steps** controls per-channel variation through the colour function.
 - **Start** changes the per-channel starting levels.
 - **Saturation** scales each channel's colour contribution.
-- **Offset** shifts each channel's colour control value. Its visual effect depends on the blend.
-- **Reset Colours** restores the channel controls and Render scale to defaults; it does not reset the selected Blend or RGB order.
+- **Offset** shifts each channel's colour control value. Its visual effect depends on the colour model.
+- **Reset Colours** restores the channel controls and Colour scale to defaults; it does not reset the selected Colour model or RGB order.
 
 Each channel group has separate Red, Green and Blue sliders. Changes made during rendering are applied when the render finishes. A picture opened from disk must be rendered with **Image → Draw** before its field can be recoloured; loading settings alone does not reconstruct the field.
 
@@ -307,7 +307,7 @@ Choose **Dialogs → Saved Settings…**, or **Argentic → Settings…** on mac
 - **Zoom Controls**: click behaviour, zoom mode, click-zoom direction, small zoom step and non-Julia reset centre.
 - **Rendering Backend**: CPU or Metal GPU.
 - **Fractal and Render**: formula, render method, iterations, Julia settings, transforms, coordinate flags, scale factor, trap radius and Lyapunov options.
-- **Colours**: Blend, RGB order, Render scale and channel controls.
+- **Colours**: Colour model, RGB order, Colour scale and channel controls.
 - **Image Size and Anti-Aliasing**: width, height and sampling factor.
 - **View Coordinates**: complex-plane bounds and aspect fitting.
 - **Inspector**: visibility and selected panel.

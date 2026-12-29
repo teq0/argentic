@@ -58,14 +58,50 @@ private struct ColorPanel: View {
     var body: some View {
         Form {
             Section("Mixing") {
-                Picker("Blend", selection: Binding(get: { model.parameters.blend }, set: { model.chooseBlend($0) })) {
-                    ForEach(1...Catalog.blendGroups.last!.range.upperBound, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
-                }
-                Picker("RGB order", selection: Binding(get: { model.parameters.rgbOrder }, set: { model.chooseRGBOrder($0) })) {
-                    ForEach(Array(Catalog.rgbOrders.enumerated()), id: \.offset) { Text($1).tag($0 + 1) }
+                HStack {
+                    Picker("Colour model", selection: Binding(get: { model.parameters.blend }, set: { model.chooseBlend($0) })) {
+                        ForEach(Catalog.blendGroups.flatMap { Array($0.range) }, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
+                    }
+                    Button {
+                        model.stepBlend(up: false)
+                    } label: {
+                        Image(systemName: "chevron.down")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Previous colour model")
+                    .help("Previous colour model")
+                    Button {
+                        model.stepBlend(up: true)
+                    } label: {
+                        Image(systemName: "chevron.up")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Next colour model")
+                    .help("Next colour model")
                 }
                 HStack {
-                    Text("Render")
+                    Picker("RGB order", selection: Binding(get: { model.parameters.rgbOrder }, set: { model.chooseRGBOrder($0) })) {
+                        ForEach(Array(Catalog.rgbOrders.enumerated()), id: \.offset) { Text($1).tag($0 + 1) }
+                    }
+                    Button {
+                        model.stepRGBOrder(up: false)
+                    } label: {
+                        Image(systemName: "chevron.down")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Previous RGB order")
+                    .help("Previous RGB order")
+                    Button {
+                        model.stepRGBOrder(up: true)
+                    } label: {
+                        Image(systemName: "chevron.up")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Next RGB order")
+                    .help("Next RGB order")
+                }
+                HStack {
+                    Text("Colour scale")
                     Slider(value: $model.parameters.renderScale, in: 0...8)
                     Text(model.parameters.renderScale, format: .number.precision(.fractionLength(2)))
                         .monospacedDigit().frame(width: 48, alignment: .trailing)
